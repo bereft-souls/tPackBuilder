@@ -90,9 +90,6 @@ internal sealed class UIRecommendedMods(List<ModRecommendations> recommendations
         }
     }
 
-    private List<ModRecommendations> Recommendations => recommendations;
-    private bool ShownVoluntarily => shownVoluntarily;
-
     public UIState? PreviousUIState { get; set; }
 
     private UITextPanel<LocalizedText>? backOrContinueButton; // UI.Back tModLoader.Continue
@@ -136,7 +133,7 @@ internal sealed class UIRecommendedMods(List<ModRecommendations> recommendations
         // I think the explanation only needs to be given when suddenly
         // prompted for now, not when presenting a single mod on purpose.
         var messagePanelHeight = 0f;
-        if (!ShownVoluntarily)
+        if (!shownVoluntarily)
         {
             messagePanelHeight = 80f;
 
