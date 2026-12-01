@@ -38,7 +38,7 @@ internal sealed class ModListModRecommendations : ModSystem
 
                     button.OnLeftClick += (evt, listeningElement) =>
                     {
-                        var recommendedMods = new UIRecommendedMods([], shownVoluntarily: true);
+                        var recommendedMods = new UIRecommendedMods([new ModRecommendations(RecommendingMod.FromLocalMod(self._mod), properties.RecommendedMods)], shownVoluntarily: true);
                         recommendedMods.Show(MenuID.FancyUI, Interface.modsMenu);
                     };
                 }
