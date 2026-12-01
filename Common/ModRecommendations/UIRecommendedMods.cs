@@ -47,6 +47,89 @@ internal sealed record ModRecommendations(RecommendingMod Mod, List<string> Reco
 
 internal sealed class UIRecommendedMods(List<ModRecommendations> recommendations, bool shownVoluntarily) : UIState, IHaveBackButtonCommand
 {
+    private sealed class VisibilityToggle : UIElement
+    {
+        private static Asset<Texture2D> OnIcon => TextureAssets.InventoryTickOn;
+        private static Asset<Texture2D> OffIcon => TextureAssets.InventoryTickOff;
+
+        private readonly LocalizedText onHoverText;
+        private readonly LocalizedText offHoverText;
+        private readonly Func<bool> getter;
+        private readonly Action<bool> setter;
+
+        public VisibilityToggle(LocalizedText onHoverText, LocalizedText offHoverText, Func<bool> getter, Action<bool> setter)
+        {
+            this.onHoverText = onHoverText;
+            this.offHoverText = offHoverText;
+            this.getter = getter;
+            this.setter = setter;
+
+            Width.Set(20f, 0f);
+            Height.Set(18f, 0f);
+        }
+
+        public override void MouseOver(UIMouseEvent evt)
+        {
+            base.MouseOver(evt);
+        }
+
+        public override void MouseOut(UIMouseEvent evt)
+        {
+            base.MouseOut(evt);
+        }
+
+        public override void LeftMouseDown(UIMouseEvent evt)
+        {
+            base.LeftMouseDown(evt);
+
+            SoundEngine.PlaySound(in SoundID.MenuTick);
+            setter(!getter());
+        }
+
+        public override void Update(GameTime gameTime)
+        {
+            base.Update(gameTime);
+        }
+
+        protected override void DrawSelf(SpriteBatch spriteBatch)
+        {
+            base.DrawSelf(spriteBatch);
+
+            var dims = GetDimensions();
+            var center = dims.Center();
+            var opacity = IsMouseHovering ? 1f : 0.75f;
+            var texture = getter() ? OnIcon.Value : OffIcon.Value;
+            {
+                spriteBatch.Draw(texture, center, null, Color.White * opacity, 0f, texture.Size() / 2f, 1f, SpriteEffects.None, 0f);
+            }
+
+            if (IsMouseHovering)
+            {
+                UICommon.TooltipMouseText((getter() ? onHoverText : offHoverText).ToString());
+            }
+        }
+
+        public static VisibilityToggle Recommender(string modName)
+        {
+            return new VisibilityToggle(
+                Language.GetText("Mods.PackBuilder.UI.RecommendsMods.IgnoreRecommender"),
+                Language.GetText("Mods.PackBuilder.UI.RecommendsMods.ShowRecommender"),
+                () => !IgnoredRecommendations.IsIgnoredRecommender(modName),
+                v => IgnoredRecommendations.SetIgnoredRecommender(modName, !v)
+            );
+        }
+
+        public static VisibilityToggle Recommended(string modName)
+        {
+            return new VisibilityToggle(
+                Language.GetText("Mods.PackBuilder.UI.RecommendsMods.IgnoreRecommended"),
+                Language.GetText("Mods.PackBuilder.UI.RecommendsMods.ShowRecommended"),
+                () => !IgnoredRecommendations.IsIgnoredRecommendation(modName),
+                v => IgnoredRecommendations.SetIgnoredRecommendation(modName, !v)
+            );
+        }
+    }
+
     private sealed class ModHeader : UIElement
     {
         private readonly RecommendingMod mod;
@@ -57,6 +140,13 @@ internal sealed class UIRecommendedMods(List<ModRecommendations> recommendations
 
             Width.Set(0f, 1f);
             Height.Set(30f, 0f);
+
+            var toggle = VisibilityToggle.Recommender(mod.InternalName);
+            {
+                toggle.HAlign = 1f;
+                toggle.Top.Set(2f, 0f);
+            }
+            Append(toggle);
         }
 
         protected override void DrawSelf(SpriteBatch spriteBatch)

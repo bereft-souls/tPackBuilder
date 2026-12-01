@@ -32,26 +32,42 @@ internal sealed class IgnoredRecommendations : ModSystem
         return ignoredRecommenders.Contains(modName);
     }
 
-    public static bool AddIgnoredRecommendation(string modName)
+    public static void SetIgnoredRecommendation(string modName, bool value)
     {
-        if (!ignoredRecommendations.Add(modName))
+        if (value && IsIgnoredRecommendation(modName) || !value && !IsIgnoredRecommendation(modName))
         {
-            return false;
+            return;
+        }
+
+        if (value)
+        {
+            ignoredRecommendations.Add(modName);
+        }
+        else
+        {
+            ignoredRecommendations.Remove(modName);
         }
 
         SaveIgnored();
-        return true;
     }
 
-    public static bool AddIgnoredRecommender(string modName)
+    public static void SetIgnoredRecommender(string modName, bool value)
     {
-        if (!ignoredRecommenders.Add(modName))
+        if (value && IsIgnoredRecommender(modName) || !value && !IsIgnoredRecommender(modName))
         {
-            return false;
+            return;
+        }
+
+        if (value)
+        {
+            ignoredRecommenders.Add(modName);
+        }
+        else
+        {
+            ignoredRecommenders.Remove(modName);
         }
 
         SaveIgnored();
-        return true;
     }
 
     public override void Load()

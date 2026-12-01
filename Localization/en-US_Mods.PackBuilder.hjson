@@ -65,5 +65,9 @@ UI: {
 		UIExplanation: While not required, {0} {^0:mod;mods} {^0:recommends;recommend} the following mods for a better experience:
 		AskLaterButton: Ask Later
 		IgnoreButton: Don't Ask Again
+		IgnoreRecommender: Ignore all recommendations from this mod
+		ShowRecommender: Show all recommendations from this mod
+		IgnoreRecommended: Ignore this recommendation
+		ShowRecommended: Show this recommendation
 	}
 }

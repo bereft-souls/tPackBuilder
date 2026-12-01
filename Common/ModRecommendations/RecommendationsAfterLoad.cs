@@ -54,17 +54,18 @@ internal sealed class RecommendationsAfterLoad : ModSystem
                     WellKnownBuildManifestFormats.PackBuilderFromString(r.ReadToEnd(), manifest);
                 }
 
-                if (manifest.RecommendedMods.Count > 0)
+                var filteredRecommendations = manifest.RecommendedMods.Where(x => !IgnoredRecommendations.IsIgnoredRecommendation(x)).ToList();
+                if (filteredRecommendations.Count > 0)
                 {
-                    recommendations.Add(new ModRecommendations(RecommendingMod.FromMod(mod), manifest.RecommendedMods));
+                    recommendations.Add(new ModRecommendations(RecommendingMod.FromMod(mod), filteredRecommendations));
                 }
             }
         }
 
-        var legalRecommendations = recommendations.Where(x => !IgnoredRecommendations.IsIgnored(x.Mod.InternalName)).ToList();
-        if (legalRecommendations.Count > 0)
+        var filteredRecommenders = recommendations.Where(x => !IgnoredRecommendations.IsIgnoredRecommender(x.Mod.InternalName)).ToList();
+        if (filteredRecommenders.Count > 0)
         {
-            var recommendedMods = new UIRecommendedMods(legalRecommendations, shownVoluntarily: false);
+            var recommendedMods = new UIRecommendedMods(recommendations, shownVoluntarily: false);
             recommendedMods.Show(MenuID.Title);
         }
     }
