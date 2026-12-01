@@ -1,9 +1,10 @@
 ﻿using MonoMod.Cil;
 using PackBuilder.Common.Project;
+using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Reflection;
 using System.Text;
+using Terraria.ID;
 using Terraria.Localization;
 using Terraria.ModLoader;
 using Terraria.ModLoader.UI;
@@ -19,6 +20,33 @@ internal sealed class ModListModRecommendations : ModSystem
         MonoModHooks.Modify(
             typeof(UIModItem).GetMethod(nameof(UIModItem.OnInitialize), BindingFlags.Public | BindingFlags.Instance)!,
             AddToReferencesButton
+        );
+
+        MonoModHooks.Add(
+            typeof(UIModItem).GetMethod(nameof(UIModItem.OnInitialize), BindingFlags.Public | BindingFlags.Instance)!,
+            (Action<UIModItem> orig, UIModItem self) =>
+            {
+                orig(self);
+
+                try
+                {
+                    var properties = ModProjectProvider.GetPropertiesForModItem(self);
+                    if (properties.RecommendedMods.Count == 0 || self._modReferenceIcon is not { } button)
+                    {
+                        return;
+                    }
+
+                    button.OnLeftClick += (evt, listeningElement) =>
+                    {
+                        var recommendedModsUI = new UIRecommendedMods([], shownVoluntarily: true);
+                        recommendedModsUI.Show(MenuID.FancyUI, Interface.modsMenu);
+                    };
+                }
+                catch
+                {
+                    // ignore
+                }
+            }
         );
     }
 

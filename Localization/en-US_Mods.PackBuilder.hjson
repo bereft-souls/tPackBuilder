@@ -61,5 +61,7 @@ UI: {
 		Item: - {0}
 		Continuation: - {0} other {^0:mod;mods} (not installed)
 		Footer: Click to manage recommended mods
+		AskLaterButton: Ask Later
+		IgnoreButton: Don't Ask Again
 	}
 }
