@@ -50,6 +50,31 @@ internal sealed class UIRecommendedMods(List<ModRecommendations> recommendations
         }
         area.Append(panel);
 
+        var header = new UITextPanel<LocalizedText>(Language.GetText("Mods.PackBuilder.UI.RecommendsMods.UIHeader"), textScale: 0.8f, large: true);
+        {
+            header.HAlign = 0.5f;
+            header.Top = StyleDimension.FromPixels(-35f);
+            header.BackgroundColor = UICommon.DefaultUIBlue;
+            header.WithPadding(15f);
+        }
+        area.Append(header);
+
+        var messagePanel = new UIPanel();
+        {
+            messagePanel.Width = StyleDimension.Fill;
+            messagePanel.Height = StyleDimension.FromPixels(80f);
+        }
+        panel.Append(messagePanel);
+
+        var message = new UIText(Language.GetText("Mods.PackBuilder.UI.RecommendsMods.UIExplanation").WithFormatArgs(recommendations.Count));
+        {
+            message.Width = StyleDimension.Fill;
+            message.Height = StyleDimension.Fill;
+            message.IsWrapped = true;
+            message.PaddingTop = 5f;
+        }
+        messagePanel.Append(message);
+
         // Bottom buttons
         {
             var buttons = new List<UITextPanel<LocalizedText>>();
@@ -63,13 +88,13 @@ internal sealed class UIRecommendedMods(List<ModRecommendations> recommendations
             }
             else
             {
-                backOrContinueButton = new UITextPanel<LocalizedText>(Language.GetText("Mods.PackBuilder.UI.RecommendedMods.AskLaterButton" /* "tModLoader.Continue" */), textScale: 0.7f, large: true);
+                backOrContinueButton = new UITextPanel<LocalizedText>(Language.GetText("Mods.PackBuilder.UI.RecommendsMods.AskLaterButton" /* "tModLoader.Continue" */), textScale: 0.7f, large: true);
                 {
                     backOrContinueButton.OnLeftClick += ClickContinue;
                 }
                 buttons.Add(backOrContinueButton);
 
-                ignoreButton = new UITextPanel<LocalizedText>(Language.GetText("Mods.PackBuilder.UI.RecommendedMods.IgnoreButton"), textScale: 0.7f, large: true);
+                ignoreButton = new UITextPanel<LocalizedText>(Language.GetText("Mods.PackBuilder.UI.RecommendsMods.IgnoreButton"), textScale: 0.7f, large: true);
                 {
                     ignoreButton.OnLeftClick += ClickIgnore;
                 }

@@ -61,6 +61,8 @@ UI: {
 		Item: - {0}
 		Continuation: - {0} other {^0:mod;mods} (not installed)
 		Footer: Click to manage recommended mods
+		UIHeader: Recommended Mods
+		UIExplanation: While not required, {0} {^0:mod;mods} recommend the following mods for a better experience:
 		AskLaterButton: Ask Later
 		IgnoreButton: Don't Ask Again
 	}
