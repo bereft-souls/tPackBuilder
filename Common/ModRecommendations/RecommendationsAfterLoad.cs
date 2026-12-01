@@ -56,12 +56,12 @@ internal sealed class RecommendationsAfterLoad : ModSystem
 
                 if (manifest.RecommendedMods.Count > 0)
                 {
-                    recommendations.Add(new ModRecommendations(mod.Name, manifest.RecommendedMods));
+                    recommendations.Add(new ModRecommendations(RecommendingMod.FromMod(mod), manifest.RecommendedMods));
                 }
             }
         }
 
-        var legalRecommendations = recommendations.Where(x => !IgnoredRecommendations.IsIgnored(x.ModName)).ToList();
+        var legalRecommendations = recommendations.Where(x => !IgnoredRecommendations.IsIgnored(x.Mod.InternalName)).ToList();
         if (legalRecommendations.Count > 0)
         {
             var recommendedMods = new UIRecommendedMods(legalRecommendations, shownVoluntarily: false);

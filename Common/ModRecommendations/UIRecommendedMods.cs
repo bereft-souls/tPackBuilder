@@ -1,4 +1,5 @@
 ﻿using Microsoft.Xna.Framework.Graphics;
+using ReLogic.Content;
 using System;
 using System.Collections.Generic;
 using Terraria;
@@ -6,6 +7,7 @@ using Terraria.Audio;
 using Terraria.GameContent.UI.Elements;
 using Terraria.ID;
 using Terraria.Localization;
+using Terraria.ModLoader;
 using Terraria.ModLoader.Core;
 using Terraria.ModLoader.UI;
 using Terraria.UI;
@@ -13,7 +15,32 @@ using Terraria.UI.Gamepad;
 
 namespace PackBuilder.Common.ModRecommendations;
 
-internal sealed record ModRecommendations(string ModName, List<string> Recommendations);
+internal sealed record RecommendingMod(string InternalName, string DisplayName, Version Version, Asset<Texture2D>? Icon)
+{
+    public static RecommendingMod FromMod(Mod mod)
+    {
+        return new RecommendingMod(mod.Name, mod.DisplayName, mod.Version, mod.SmallModIcon ?? mod.ModIcon);
+    }
+
+    public static RecommendingMod FromLocalMod(LocalMod mod)
+    {
+        return new RecommendingMod(mod.Name, mod.DisplayName, mod.Version, GetIcon(mod));
+        
+        static Asset<Texture2D>? GetIcon(LocalMod mod)
+        {
+            using var _ = mod.modFile.Open();
+
+            if (ModLoader.GetModIcon(mod.modFile, "icon_small.png", iconSize: 30) is { } smallIcon)
+            {
+                return smallIcon;
+            }
+
+            return ModLoader.GetModIcon(mod.modFile);
+        }
+    }
+}
+
+internal sealed record ModRecommendations(RecommendingMod Mod, List<string> Recommendations);
 
 internal sealed class UIRecommendedMods(List<ModRecommendations> recommendations, bool shownVoluntarily) : UIState, IHaveBackButtonCommand
 {
@@ -50,6 +77,7 @@ internal sealed class UIRecommendedMods(List<ModRecommendations> recommendations
         }
         area.Append(panel);
 
+        // Header and informative message
         var header = new UITextPanel<LocalizedText>(Language.GetText("Mods.PackBuilder.UI.RecommendsMods.UIHeader"), textScale: 0.8f, large: true);
         {
             header.HAlign = 0.5f;
@@ -74,6 +102,35 @@ internal sealed class UIRecommendedMods(List<ModRecommendations> recommendations
             message.PaddingTop = 5f;
         }
         messagePanel.Append(message);
+
+        // Real list
+        var modScrollbar = new UIScrollbar();
+        {
+            modScrollbar.Height = StyleDimension.FromPixelsAndPercent(-(messagePanel.Height.Pixels + 6f * 3f), 1f);
+            modScrollbar.Top = StyleDimension.FromPixels(messagePanel.Height.Pixels + 6f * 2f);
+            modScrollbar.HAlign = 1f;
+            modScrollbar.WithView(100f, 1000f);
+        }
+        panel.Append(modScrollbar);
+
+        var modPanel = new UIElement();
+        {
+            modPanel.Top = StyleDimension.FromPixels(messagePanel.Height.Pixels + 6f);
+            modPanel.Width = StyleDimension.FromPixelsAndPercent(-24f, 1f);
+            modPanel.Height = StyleDimension.FromPixelsAndPercent(-modPanel.Top.Pixels, 1f);
+            modPanel.SetPadding(6);
+        }
+        panel.Append(modPanel);
+
+        var modList = new UIList();
+        {
+            modList.Width = StyleDimension.Fill;
+            modList.Height = StyleDimension.Fill;
+            modList.ListPadding = 4f;
+            modList.ManualSortMethod = _ => { };
+        }
+        modPanel.Append(modList);
+        modList.SetScrollbar(modScrollbar);
 
         // Bottom buttons
         {
