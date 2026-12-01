@@ -48,10 +48,18 @@ UI: {
 		ModsToSortBefore: Sort Before
 		ModsToSortAfter: Sort After
 		AssemblyReferences: Library References
+		RecommendedMods: Recommended Mods
 	}
 
 	EditDescription: Edit Desc.
 	ElementNamePrompt: Name...
 	RootDirectory: <root>
 	ReturnDirectory: .. [c/9c9c9c:(up a level)]
+
+	RecommendsMods: {
+		Header: Recommends:
+		Item: - {0}
+		Continuation: - {0} other {^0:mod;mods} (not installed)
+		Footer: Click to manage recommended mods
+	}
 }

@@ -1,11 +1,9 @@
 ﻿using PackBuilder.Common.Project.IO;
-using ReLogic.Text;
 using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
-using System.Threading.Tasks;
 
 namespace PackBuilder.Common.Project.ManifestFormats;
 
@@ -14,6 +12,8 @@ namespace PackBuilder.Common.Project.ManifestFormats;
 /// </summary>
 internal sealed class PackBuilderManifestFormat : IBuildManifestFormat
 {
+    public static PackBuilderManifestFormat Instance { get; } = new();
+
     void IBuildManifestFormat.Serialize(BuildManifest manifest, IModSource source)
     {
         var sb = new StringBuilder();
@@ -21,6 +21,11 @@ internal sealed class PackBuilderManifestFormat : IBuildManifestFormat
         if (manifest.SoftModReferences.Count > 0)
         {
             WriteList(sb, "softReferences", manifest.SoftModReferences);
+        }
+
+        if (manifest.RecommendedMods.Count > 0)
+        {
+            WriteList(sb, "recommendedMods", manifest.RecommendedMods);
         }
 
         var dir = source.GetDirectory().FullName;
@@ -48,7 +53,14 @@ internal sealed class PackBuilderManifestFormat : IBuildManifestFormat
             return true;
         }
 
-        foreach (var line in File.ReadAllLines(packBuilderTxtPath))
+        return DeserializeFromText(manifest, File.ReadAllText(packBuilderTxtPath));
+    }
+
+    private static readonly string[] line_endings = ["\r\n", "\r", "\n"];
+
+    internal static bool DeserializeFromText(BuildManifest manifest, string packBuilderText)
+    {
+        foreach (var line in packBuilderText.Split(line_endings, StringSplitOptions.None))
         {
             if (string.IsNullOrWhiteSpace(line))
                 continue;
@@ -73,6 +85,10 @@ internal sealed class PackBuilderManifestFormat : IBuildManifestFormat
                     }
 
                     manifest.SoftModReferences.AddRange(softRefs);
+                    break;
+
+                case "recommendedMods":
+                    manifest.RecommendedMods.AddRange(ReadList(value));
                     break;
             }
         }
