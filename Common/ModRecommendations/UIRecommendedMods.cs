@@ -240,7 +240,7 @@ internal sealed class UIRecommendedMods(List<ModRecommendations> recommendations
 
             var modNameText = new UIText(name);
             {
-                modNameText.Left.Set(modIconAdjust + 4f, 0f);
+                modNameText.Left.Set(modIconAdjust + 6f, 0f);
                 modNameText.Top.Set(6f, 0f);
             }
             Append(modNameText);
