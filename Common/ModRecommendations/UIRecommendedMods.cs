@@ -1,9 +1,11 @@
-﻿using Microsoft.Xna.Framework.Graphics;
+﻿using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
 using ReLogic.Content;
 using System;
 using System.Collections.Generic;
 using Terraria;
 using Terraria.Audio;
+using Terraria.GameContent;
 using Terraria.GameContent.UI.Elements;
 using Terraria.ID;
 using Terraria.Localization;
@@ -11,6 +13,7 @@ using Terraria.ModLoader;
 using Terraria.ModLoader.Core;
 using Terraria.ModLoader.UI;
 using Terraria.UI;
+using Terraria.UI.Chat;
 using Terraria.UI.Gamepad;
 
 namespace PackBuilder.Common.ModRecommendations;
@@ -44,6 +47,49 @@ internal sealed record ModRecommendations(RecommendingMod Mod, List<string> Reco
 
 internal sealed class UIRecommendedMods(List<ModRecommendations> recommendations, bool shownVoluntarily) : UIState, IHaveBackButtonCommand
 {
+    private sealed class ModHeader : UIElement
+    {
+        private readonly RecommendingMod mod;
+
+        public ModHeader(RecommendingMod mod)
+        {
+            this.mod = mod;
+
+            Width.Set(0f, 1f);
+            Height.Set(30f, 0f);
+        }
+
+        protected override void DrawSelf(SpriteBatch spriteBatch)
+        {
+            base.DrawSelf(spriteBatch);
+
+            var dims = GetDimensions();
+
+            var smallIcon = mod.Icon ?? ModContent.Request<Texture2D>("PackBuilder/Assets/Textures/UI/SmallIcon_Unknown");
+            {
+                spriteBatch.Draw(smallIcon.Value, new Rectangle((int)dims.X, (int)dims.Y, 30, 30), Color.White);
+            }
+
+            var text = $"{mod.DisplayName} v{mod.Version}";
+            {
+                var pos = new Vector2(dims.X + 30f + 6f, dims.Y + 2f);
+                ChatManager.DrawColorCodedStringWithShadow(spriteBatch, FontAssets.MouseText.Value, text, pos, Color.White, 0f, Vector2.Zero, Vector2.One);
+            }
+
+            /*
+            var divider = ModContent.Request<Texture2D>("Terraria/Images/UI/CharCreation/Separator1");
+            var dividerColor = new Color(89, 116, 213, 255) * 0.9f);
+            */
+            var divider = UICommon.DividerTexture;
+            var dividerColor = Color.White;
+            {
+                var pos = new Vector2(dims.X + 30f + 6f, dims.Y + dims.Height - 6f);
+                var destination = new Rectangle((int)pos.X, (int)pos.Y, (int)dims.Width - (int)(pos.X - dims.X), 4);
+                spriteBatch.Draw(divider.Value, destination, dividerColor);
+            }
+        }
+    }
+
     private List<ModRecommendations> Recommendations => recommendations;
     private bool ShownVoluntarily => shownVoluntarily;
 
@@ -87,27 +133,35 @@ internal sealed class UIRecommendedMods(List<ModRecommendations> recommendations
         }
         area.Append(header);
 
-        var messagePanel = new UIPanel();
+        // I think the explanation only needs to be given when suddenly
+        // prompted for now, not when presenting a single mod on purpose.
+        var messagePanelHeight = 0f;
+        if (!ShownVoluntarily)
         {
-            messagePanel.Width = StyleDimension.Fill;
-            messagePanel.Height = StyleDimension.FromPixels(80f);
-        }
-        panel.Append(messagePanel);
+            messagePanelHeight = 80f;
 
-        var message = new UIText(Language.GetText("Mods.PackBuilder.UI.RecommendsMods.UIExplanation").WithFormatArgs(recommendations.Count));
-        {
-            message.Width = StyleDimension.Fill;
-            message.Height = StyleDimension.Fill;
-            message.IsWrapped = true;
-            message.PaddingTop = 5f;
+            var messagePanel = new UIPanel();
+            {
+                messagePanel.Width = StyleDimension.Fill;
+                messagePanel.Height = StyleDimension.FromPixels(messagePanelHeight);
+            }
+            panel.Append(messagePanel);
+
+            var message = new UIText(Language.GetText("Mods.PackBuilder.UI.RecommendsMods.UIExplanation").WithFormatArgs(recommendations.Count));
+            {
+                message.Width = StyleDimension.Fill;
+                message.Height = StyleDimension.Fill;
+                message.IsWrapped = true;
+                message.PaddingTop = 5f;
+            }
+            messagePanel.Append(message);
         }
-        messagePanel.Append(message);
 
         // Real list
         var modScrollbar = new UIScrollbar();
         {
-            modScrollbar.Height = StyleDimension.FromPixelsAndPercent(-(messagePanel.Height.Pixels + 6f * 3f), 1f);
-            modScrollbar.Top = StyleDimension.FromPixels(messagePanel.Height.Pixels + 6f * 2f);
+            modScrollbar.Height = StyleDimension.FromPixelsAndPercent(-(messagePanelHeight + 6f * 3f), 1f);
+            modScrollbar.Top = StyleDimension.FromPixels(messagePanelHeight + 6f * 2f);
             modScrollbar.HAlign = 1f;
             modScrollbar.WithView(100f, 1000f);
         }
@@ -115,7 +169,7 @@ internal sealed class UIRecommendedMods(List<ModRecommendations> recommendations
 
         var modPanel = new UIElement();
         {
-            modPanel.Top = StyleDimension.FromPixels(messagePanel.Height.Pixels + 6f);
+            modPanel.Top = StyleDimension.FromPixels(messagePanelHeight + 6f);
             modPanel.Width = StyleDimension.FromPixelsAndPercent(-24f, 1f);
             modPanel.Height = StyleDimension.FromPixelsAndPercent(-modPanel.Top.Pixels, 1f);
             modPanel.SetPadding(6);
@@ -184,6 +238,16 @@ internal sealed class UIRecommendedMods(List<ModRecommendations> recommendations
         }
 
         Append(area);
+
+        PopulateList(modList);
+    }
+
+    private void PopulateList(UIList list)
+    {
+        foreach (var recommendation in recommendations)
+        {
+            list.Add(new ModHeader(recommendation.Mod));
+        }
     }
 
     private void ClickIgnore(UIMouseEvent evt, UIElement listeningElement)
