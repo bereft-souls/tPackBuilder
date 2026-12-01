@@ -13,7 +13,7 @@ using Terraria.UI.Gamepad;
 
 namespace PackBuilder.Common.ModRecommendations;
 
-internal sealed record ModRecommendations(LocalMod Mod, List<string> Recommendations);
+internal sealed record ModRecommendations(string ModName, List<string> Recommendations);
 
 internal sealed class UIRecommendedMods(List<ModRecommendations> recommendations, bool shownVoluntarily) : UIState, IHaveBackButtonCommand
 {
@@ -78,9 +78,10 @@ internal sealed class UIRecommendedMods(List<ModRecommendations> recommendations
         // Bottom buttons
         {
             var buttons = new List<UITextPanel<LocalizedText>>();
+            var testScale = 0.7f;
             if (shownVoluntarily)
             {
-                backOrContinueButton = new UITextPanel<LocalizedText>(Language.GetText("UI.Back"), textScale: 0.7f, large: true);
+                backOrContinueButton = new UITextPanel<LocalizedText>(Language.GetText("UI.Back"), testScale, large: true);
                 {
                     backOrContinueButton.OnLeftClick += ClickBack;
                 }
@@ -88,20 +89,22 @@ internal sealed class UIRecommendedMods(List<ModRecommendations> recommendations
             }
             else
             {
-                backOrContinueButton = new UITextPanel<LocalizedText>(Language.GetText("Mods.PackBuilder.UI.RecommendsMods.AskLaterButton" /* "tModLoader.Continue" */), textScale: 0.7f, large: true);
+                testScale = 0.55f;
+
+                backOrContinueButton = new UITextPanel<LocalizedText>(Language.GetText("Mods.PackBuilder.UI.RecommendsMods.AskLaterButton" /* "tModLoader.Continue" */), testScale, large: true);
                 {
                     backOrContinueButton.OnLeftClick += ClickContinue;
                 }
                 buttons.Add(backOrContinueButton);
 
-                ignoreButton = new UITextPanel<LocalizedText>(Language.GetText("Mods.PackBuilder.UI.RecommendsMods.IgnoreButton"), textScale: 0.7f, large: true);
+                ignoreButton = new UITextPanel<LocalizedText>(Language.GetText("Mods.PackBuilder.UI.RecommendsMods.IgnoreButton"), testScale, large: true);
                 {
                     ignoreButton.OnLeftClick += ClickIgnore;
                 }
                 buttons.Add(ignoreButton);
             }
 
-            downloadOrEnableAllButton = new UITextPanel<LocalizedText>(Language.GetText("tModLoader.MBDownloadAll"), textScale: 0.7f, large: true);
+            downloadOrEnableAllButton = new UITextPanel<LocalizedText>(Language.GetText("tModLoader.MBDownloadAll"), testScale, large: true);
             {
                 downloadOrEnableAllButton.OnLeftClick += ClickDownloadOrEnableAll;
             }
