@@ -90,11 +90,16 @@ internal sealed class UIRecommendedMods(List<ModRecommendations> recommendations
         }
     }
 
+    private sealed class RecommendedMod : UIElement
+    {
+
+    }
+
     public UIState? PreviousUIState { get; set; }
 
-    private UITextPanel<LocalizedText>? backOrContinueButton; // UI.Back tModLoader.Continue
-    private UITextPanel<LocalizedText>? ignoreButton; // Mods.PackBuilder.UI.RecommendedMods.IgnoreButton
-    private UITextPanel<LocalizedText>? downloadOrEnableAllButton; // tModLoader.MBDownloadAll tModLoader.ModsEnableAll
+    private UITextPanel<LocalizedText>? backOrContinueButton;
+    private UITextPanel<LocalizedText>? ignoreButton;
+    private UITextPanel<LocalizedText>? downloadOrEnableAllButton;
 
     private int gotoMenu;
     private UIState? gotoState;
