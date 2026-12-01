@@ -134,6 +134,7 @@ public static partial class ModProjectProvider
 
             if (modItem._mod.modFile.HasFile("packbuilder.txt"))
             {
+                using var _ = modItem._mod.modFile.Open();
                 using var s = modItem._mod.modFile.GetStream("packbuilder.txt");
                 using var r = new StreamReader(s);
                 WellKnownBuildManifestFormats.PackBuilderFromString(r.ReadToEnd(), manifest);
