@@ -180,9 +180,109 @@ internal sealed class UIRecommendedMods(List<ModRecommendations> recommendations
         }
     }
 
-    private sealed class RecommendedMod : UIElement
+    private sealed class RecommendedMod : UIPanel
     {
+        private LocalMod? LocalMod => LocalMods.GetLocalMod(modName);
 
+        private readonly string modName;
+        private int lastLocalVersion;
+        private int modIconAdjust;
+
+        public RecommendedMod(string modName)
+        {
+            this.modName = modName;
+
+            BorderColor = new Color(89, 116, 213) * 0.7f;
+            Height.Set(92f, 0f);
+            Width.Set(0f, 1f);
+            SetPadding(6f);
+
+            UpdatePanelLook();
+        }
+
+        private void UpdatePanelLook()
+        {
+            RemoveAllChildren();
+
+            var visibilityToggle = VisibilityToggle.Recommended(modName);
+            {
+                visibilityToggle.HAlign = 1f;
+                visibilityToggle.Top.Set(4f, 0f);
+                visibilityToggle.Left.Set(-2f, 0f);
+            }
+            Append(visibilityToggle);
+
+            string name;
+            Asset<Texture2D> modIconAsset;
+            if (LocalMod is { } localMod)
+            {
+                using var _ = localMod.modFile.Open();
+
+                name = $"{localMod.Name} v{localMod.Version}";
+                modIconAsset = ModLoader.GetModIcon(localMod.modFile) ?? Mod.PlaceholderModIcon;
+            }
+            else
+            {
+                name = modName;
+                modIconAsset = Mod.PlaceholderModIcon;
+            }
+
+            modIconAdjust = 84;
+            var modIcon = new UIImage(modIconAsset);
+            {
+                modIcon.Left.Set(0f, 0f);
+                modIcon.Top.Set(0f, 0f);
+                modIcon.Width.Set(80f, 0f);
+                modIcon.Height.Set(80f, 0f);
+                modIcon.ScaleToFit = true;
+            }
+            Append(modIcon);
+
+            var modNameText = new UIText(name);
+            {
+                modNameText.Left.Set(modIconAdjust + 4f, 0f);
+                modNameText.Top.Set(6f, 0f);
+            }
+            Append(modNameText);
+
+            modIconAdjust = 85;
+
+            // TODO: ModStateText
+
+            RecalculateChildren();
+        }
+
+        public override void MouseOver(UIMouseEvent evt)
+        {
+            base.MouseOver(evt);
+        }
+
+        public override void MouseOut(UIMouseEvent evt)
+        {
+            base.MouseOut(evt);
+        }
+
+        protected override void DrawSelf(SpriteBatch spriteBatch)
+        {
+            base.DrawSelf(spriteBatch);
+
+            var innerDims = GetInnerDimensions();
+            var dividerPos = new Vector2(innerDims.X + 5f + modIconAdjust, _innerDimensions.Y + 30f);
+            {
+                spriteBatch.Draw(UICommon.DividerTexture.Value, dividerPos, null, Color.White, 0f, Vector2.Zero, new Vector2((_innerDimensions.Width - 10f - modIconAdjust) / 8f, 1f), SpriteEffects.None, 0f);
+            }
+        }
+
+        public override void Update(GameTime gameTime)
+        {
+            base.Update(gameTime);
+
+            if (lastLocalVersion != LocalMods.CurrentVersion)
+            {
+                lastLocalVersion = LocalMods.CurrentVersion;
+                UpdatePanelLook();
+            }
+        }
     }
 
     public UIState? PreviousUIState { get; set; }
@@ -336,9 +436,14 @@ internal sealed class UIRecommendedMods(List<ModRecommendations> recommendations
 
     private void PopulateList(UIList list)
     {
-        foreach (var recommendation in recommendations)
+        foreach (var (mod, recommendedMods) in recommendations)
         {
-            list.Add(new ModHeader(recommendation.Mod));
+            list.Add(new ModHeader(mod));
+
+            foreach (var recommendation in recommendedMods)
+            {
+                list.Add(new RecommendedMod(recommendation));
+            }
         }
     }
 
