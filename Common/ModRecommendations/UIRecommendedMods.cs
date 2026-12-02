@@ -16,6 +16,7 @@ using Terraria.ID;
 using Terraria.Localization;
 using Terraria.ModLoader;
 using Terraria.ModLoader.Core;
+using Terraria.ModLoader.Default;
 using Terraria.ModLoader.UI;
 using Terraria.ModLoader.UI.ModBrowser;
 using Terraria.Social.Base;
@@ -189,7 +190,7 @@ internal sealed class UIRecommendedMods(List<ModRecommendations> recommendations
         }
     }
 
-    private sealed record RecommendedMod(string InternalName, string DisplayName, Asset<Texture2D>? Icon, RecommendedMod.IInfo InfoProvider, ModDownloadItem? DownloadItem = null)
+    private sealed record RecommendedMod(string InternalName, string DisplayName, Asset<Texture2D>? Icon, RecommendedMod.IInfo InfoProvider, ModDownloadItem? DownloadItem = null, LocalMod? LocalMod = null)
     {
         public interface IInfo
         {
@@ -236,7 +237,7 @@ internal sealed class UIRecommendedMods(List<ModRecommendations> recommendations
         public static RecommendedMod FromLocalMod(LocalMod localMod)
         {
             using var _ = localMod.modFile.Open();
-            return new RecommendedMod(localMod.Name, $"{localMod.DisplayName} v{localMod.Version}", ModLoader.GetModIcon(localMod.modFile), new LocalModInfo(localMod));
+            return new RecommendedMod(localMod.Name, $"{localMod.DisplayName} v{localMod.Version}", ModLoader.GetModIcon(localMod.modFile), new LocalModInfo(localMod), LocalMod: localMod);
         }
 
         public static RecommendedMod FromUnknown(string modName)
@@ -301,11 +302,13 @@ internal sealed class UIRecommendedMods(List<ModRecommendations> recommendations
             }
         }
 
-        private readonly UIState state;
+        private readonly UIRecommendedMods state;
+        private UIModStateText? stateText;
+        private bool? lastEnabled;
         private bool needsUpdating;
         private int modIconAdjust;
 
-        public RecommendedModItem(UIState state, RecommendedMod recommendedMod)
+        public RecommendedModItem(UIRecommendedMods state, RecommendedMod recommendedMod)
         {
             this.state = state;
             RecommendedMod = recommendedMod;
@@ -357,7 +360,7 @@ internal sealed class UIRecommendedMods(List<ModRecommendations> recommendations
 
             if (RecommendedMod.InfoProvider.ShowIcon)
             {
-                var bottomRightRowOffset = -36;
+                // var bottomRightRowOffset = -36;
                 var moreInfoButton = new UIImage(UICommon.ButtonModInfoTexture)
                 {
                     RemoveFloatingPointsFromDrawPosition = true,
@@ -398,11 +401,65 @@ internal sealed class UIRecommendedMods(List<ModRecommendations> recommendations
                     }
                 };
                 Append(downloadButton);
+
+                modIconAdjust += 36 + 5;
             }
 
             // TODO: ModStateText
+            if (RecommendedMod.LocalMod is { } localMod)
+            {
+                stateText = new UIModStateText(localMod.Enabled)
+                {
+                    Top = { Pixels = 44 },
+                    Left = { Pixels = modIconAdjust },
+                };
+                stateText.OnLeftClick += ToggleEnabled;
+                Append(stateText);
+            }
 
             RecalculateChildren();
+        }
+
+        private void ToggleEnabled(UIMouseEvent evt, UIElement listeningElement)
+        {
+            if (RecommendedMod.LocalMod is not { } localMod)
+            {
+                return;
+            }
+
+            SoundEngine.PlaySound(in SoundID.MenuTick);
+            localMod.Enabled = !localMod.Enabled;
+
+            UpdateForEnabledChange();
+
+            if (!localMod.Enabled)
+            {
+                LocalModManager.DisableDependents(localMod, state);
+                LocalModManager.DisableUnusedLibraryDependenciesRecursive(localMod, state);
+            }
+            else
+            {
+                LocalModManager.EnableDependencies(localMod, state);
+            }
+        }
+
+        private void UpdateForEnabledChange()
+        {
+            if (RecommendedMod.LocalMod is not { } localMod || stateText is null)
+            {
+                return;
+            }
+
+            lastEnabled = localMod.Enabled;
+
+            if (localMod.Enabled)
+            {
+                stateText.SetEnabled();
+            }
+            else
+            {
+                stateText.SetDisabled();
+            }
         }
 
         private void ShowMoreInfo(UIMouseEvent evt, UIElement listeningElement)
@@ -461,14 +518,21 @@ internal sealed class UIRecommendedMods(List<ModRecommendations> recommendations
             {
                 UpdatePanelLook();
             }
+
+            if (RecommendedMod.LocalMod is { } localMod && localMod.Enabled != lastEnabled)
+            {
+                UpdateForEnabledChange();
+            }
         }
     }
 
     public UIState? PreviousUIState { get; set; }
 
+    public Dictionary<string, LocalMod> LocalMods { get; private set; } = [];
+
     private CancellationTokenSource? cts;
     private Dictionary<string, RecommendedMod> mods = [];
-    private Task<Dictionary<string, RecommendedMod>>? resolveModsTask;
+    private Task<(Dictionary<string, RecommendedMod>, Dictionary<string, LocalMod>)>? resolveModsTask;
     private UIElement? modPanel;
     private UIList? modList;
     private UILoaderAnimatedImage? uiLoader;
@@ -640,8 +704,20 @@ internal sealed class UIRecommendedMods(List<ModRecommendations> recommendations
 
     private void ButtonReloadMods(UIMouseEvent evt, UIElement listeningElement)
     {
-        SoundEngine.PlaySound(SoundID.MenuOpen);
-        // TODO
+        if (NeedsReload())
+        {
+            SoundEngine.PlaySound(in SoundID.MenuOpen);
+            ModLoader.Reload();
+        }
+        else
+        {
+            HandleBackButtonUsage();
+        }
+    }
+
+    private static bool NeedsReload()
+    {
+        return !ModLoader.Mods.Where(x => x is not ModLoaderMod).Select(x => x.Name).ToHashSet().SetEquals(ModLoader.EnabledMods);
     }
 
     private void ButtonCancelOrSkip(UIMouseEvent evt, UIElement listeningElement)
@@ -652,7 +728,17 @@ internal sealed class UIRecommendedMods(List<ModRecommendations> recommendations
     private void ButtonEnableAll(UIMouseEvent evt, UIElement listeningElement)
     {
         SoundEngine.PlaySound(SoundID.MenuTick);
-        // TODO
+        
+        foreach (var recs in recommendations)
+        {
+            foreach (var mod in recs.Recommendations)
+            {
+                if (LocalMods.TryGetValue(mod, out var local))
+                {
+                    LocalModManager.Enable(local, this);
+                }
+            }
+        }
     }
 
     private async void ButtonDownloadAll(UIMouseEvent evt, UIElement listeningElement)
@@ -720,7 +806,7 @@ internal sealed class UIRecommendedMods(List<ModRecommendations> recommendations
         var updateNeeded = false;
         if (resolveModsTask is { IsCompleted: true })
         {
-            mods = resolveModsTask.Result;
+            (mods, LocalMods) = resolveModsTask.Result;
 
             updateNeeded = true;
             needToRemoveLoading = true;
@@ -798,7 +884,7 @@ internal sealed class UIRecommendedMods(List<ModRecommendations> recommendations
                 }
             }
 
-            return resolvedMods;
+            return (resolvedMods, localMods.ToDictionary(x => x.Name, x => x));
         }, cts?.Token ?? CancellationToken.None);
 
         return;
