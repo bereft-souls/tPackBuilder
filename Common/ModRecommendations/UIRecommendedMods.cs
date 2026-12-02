@@ -3,6 +3,8 @@ using Microsoft.Xna.Framework.Graphics;
 using ReLogic.Content;
 using System;
 using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
 using Terraria;
 using Terraria.Audio;
 using Terraria.GameContent;
@@ -180,17 +182,29 @@ internal sealed class UIRecommendedMods(List<ModRecommendations> recommendations
         }
     }
 
-    private sealed class RecommendedMod : UIPanel
+    private sealed record RecommendedMod(string InternalName, string DisplayName, Asset<Texture2D>? Icon)
     {
-        private LocalMod? LocalMod => LocalMods.GetLocalMod(modName);
+        public static RecommendedMod FromLocalMod(LocalMod localMod)
+        {
+            using var _ = localMod.modFile.Open();
+            return new RecommendedMod(localMod.Name, $"{localMod.DisplayName} v{localMod.Version}", ModLoader.GetModIcon(localMod.modFile));
+        }
 
-        private readonly string modName;
+        public static RecommendedMod FromUnknown(string modName)
+        {
+            return new RecommendedMod(modName, Language.GetTextValue("Mods.PackBuilder.UI.RecommendsMods.UnknownMod", modName), null);
+        }
+    }
+
+    private sealed class RecommendedModItem : UIPanel
+    {
+        private RecommendedMod recommendedMod;
         private int lastLocalVersion;
         private int modIconAdjust;
 
-        public RecommendedMod(string modName)
+        public RecommendedModItem(RecommendedMod recommendedMod)
         {
-            this.modName = modName;
+            this.recommendedMod = recommendedMod;
 
             BorderColor = new Color(89, 116, 213) * 0.7f;
             Height.Set(92f, 0f);
@@ -204,7 +218,7 @@ internal sealed class UIRecommendedMods(List<ModRecommendations> recommendations
         {
             RemoveAllChildren();
 
-            var visibilityToggle = VisibilityToggle.Recommended(modName);
+            var visibilityToggle = VisibilityToggle.Recommended(recommendedMod.InternalName);
             {
                 visibilityToggle.HAlign = 1f;
                 visibilityToggle.Top.Set(4f, 0f);
@@ -212,20 +226,8 @@ internal sealed class UIRecommendedMods(List<ModRecommendations> recommendations
             }
             Append(visibilityToggle);
 
-            string name;
-            Asset<Texture2D> modIconAsset;
-            if (LocalMod is { } localMod)
-            {
-                using var _ = localMod.modFile.Open();
-
-                name = $"{localMod.Name} v{localMod.Version}";
-                modIconAsset = ModLoader.GetModIcon(localMod.modFile) ?? Mod.PlaceholderModIcon;
-            }
-            else
-            {
-                name = modName;
-                modIconAsset = Mod.PlaceholderModIcon;
-            }
+            var name = recommendedMod.DisplayName;
+            var modIconAsset = recommendedMod.Icon ?? Mod.PlaceholderModIcon;
 
             modIconAdjust = 84;
             var modIcon = new UIImage(modIconAsset);
@@ -286,6 +288,14 @@ internal sealed class UIRecommendedMods(List<ModRecommendations> recommendations
     }
 
     public UIState? PreviousUIState { get; set; }
+
+    private CancellationTokenSource? cts;
+    private Task<LocalMod[]>? localModsTask;
+    private UIElement? modPanel;
+    private UIList? modList;
+    private UILoaderAnimatedImage? uiLoader;
+    private bool loading;
+    private bool needToRemoveLoading;
 
     private UITextPanel<LocalizedText>? backOrContinueButton;
     private UITextPanel<LocalizedText>? ignoreButton;
@@ -349,6 +359,8 @@ internal sealed class UIRecommendedMods(List<ModRecommendations> recommendations
             messagePanel.Append(message);
         }
 
+        uiLoader = new UILoaderAnimatedImage(0.5f, 0.5f, 1f);
+
         // Real list
         var modScrollbar = new UIScrollbar();
         {
@@ -359,7 +371,7 @@ internal sealed class UIRecommendedMods(List<ModRecommendations> recommendations
         }
         panel.Append(modScrollbar);
 
-        var modPanel = new UIElement();
+        modPanel = new UIElement();
         {
             modPanel.Top = StyleDimension.FromPixels(messagePanelHeight + 6f);
             modPanel.Width = StyleDimension.FromPixelsAndPercent(-24f, 1f);
@@ -368,7 +380,7 @@ internal sealed class UIRecommendedMods(List<ModRecommendations> recommendations
         }
         panel.Append(modPanel);
 
-        var modList = new UIList();
+        modList = new UIList();
         {
             modList.Width = StyleDimension.Fill;
             modList.Height = StyleDimension.Fill;
@@ -431,20 +443,98 @@ internal sealed class UIRecommendedMods(List<ModRecommendations> recommendations
 
         Append(area);
 
-        PopulateList(modList);
+        // PopulateList(modList);
+    }
+
+    public override void OnActivate()
+    {
+        base.OnActivate();
+
+        cts = new CancellationTokenSource();
+
+        loading = true;
+        modPanel?.Append(uiLoader);
+        DeferPopulate();
+    }
+
+    public override void OnDeactivate()
+    {
+        base.OnDeactivate();
+
+        cts?.Cancel(throwOnFirstException: false);
+        cts?.Dispose();
+        cts = null;
+    }
+
+    private readonly Dictionary<string, LocalMod> localMods = [];
+
+    public override void Update(GameTime gameTime)
+    {
+        base.Update(gameTime);
+
+        var updateNeeded = false;
+        if (localModsTask is { IsCompleted: true })
+        {
+            var result = localModsTask.Result;
+            {
+                localMods.Clear();
+
+                foreach (var mod in result)
+                {
+                    localMods[mod.Name] = mod;
+                }
+            }
+
+            updateNeeded = true;
+            needToRemoveLoading = true;
+            loading = false;
+            localModsTask = null;
+        }
+
+        if (needToRemoveLoading && uiLoader is not null)
+        {
+            modPanel?.RemoveChild(uiLoader);
+        }
+
+        if (updateNeeded && modList is not null)
+        {
+            PopulateList(modList);
+        }
     }
 
     private void PopulateList(UIList list)
     {
+        list.Clear();
+
         foreach (var (mod, recommendedMods) in recommendations)
         {
             list.Add(new ModHeader(mod));
 
             foreach (var recommendation in recommendedMods)
             {
-                list.Add(new RecommendedMod(recommendation));
+                // TODO: look up on workshop
+                if (localMods.TryGetValue(recommendation, out var localMod))
+                {
+                    list.Add(new RecommendedModItem(RecommendedMod.FromLocalMod(localMod)));
+                }
+                else
+                {
+                    list.Add(new RecommendedModItem(RecommendedMod.FromUnknown(recommendation)));
+                }
             }
         }
+    }
+
+    private void DeferPopulate()
+    {
+        if (localModsTask is not null)
+        {
+            return;
+        }
+
+        localModsTask = Task.Run(() => {
+            return ModOrganizer.FindMods(logDuplicates: false);
+        }, cts?.Token ?? CancellationToken.None);
     }
 
     private void ClickIgnore(UIMouseEvent evt, UIElement listeningElement)
@@ -462,11 +552,6 @@ internal sealed class UIRecommendedMods(List<ModRecommendations> recommendations
 
     private void ClickContinue(UIMouseEvent evt, UIElement listeningElement)
     {
-    }
-
-    public override void OnActivate()
-    {
-        base.OnActivate();
     }
 
     public void Show(int backMenu, UIState? backState = null)

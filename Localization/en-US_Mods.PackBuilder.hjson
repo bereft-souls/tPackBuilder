@@ -69,5 +69,6 @@ UI: {
 		ShowRecommender: Show all recommendations from this mod
 		IgnoreRecommended: Ignore this recommendation
 		ShowRecommended: Show this recommendation
+		UnknownMod: "{0} (unknown mod)"
 	}
 }
