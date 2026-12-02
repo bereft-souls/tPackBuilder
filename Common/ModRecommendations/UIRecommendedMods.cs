@@ -18,6 +18,7 @@ using Terraria.ModLoader;
 using Terraria.ModLoader.Core;
 using Terraria.ModLoader.UI;
 using Terraria.ModLoader.UI.ModBrowser;
+using Terraria.Social.Base;
 using Terraria.Social.Steam;
 using Terraria.UI;
 using Terraria.UI.Chat;
@@ -187,8 +188,45 @@ internal sealed class UIRecommendedMods(List<ModRecommendations> recommendations
         }
     }
 
-    private sealed record RecommendedMod(string InternalName, string DisplayName, Asset<Texture2D>? Icon, ModDownloadItem? DownloadItem = null)
+    private sealed record RecommendedMod(string InternalName, string DisplayName, Asset<Texture2D>? Icon, RecommendedMod.IInfo InfoProvider, ModDownloadItem? DownloadItem = null)
     {
+        public interface IInfo
+        {
+            bool ShowIcon { get; }
+
+            void ShowInfo(UIState sourceState);
+        }
+
+        public sealed class NoneInfo : IInfo
+        {
+            public bool ShowIcon => false;
+
+            public void ShowInfo(UIState sourceState) { }
+        }
+
+        public sealed class LocalModInfo(LocalMod localMod) : IInfo
+        {
+            public bool ShowIcon => true;
+
+            public void ShowInfo(UIState sourceState)
+            {
+                SoundEngine.PlaySound(in SoundID.MenuOpen);
+                new DumbExtraModInfo().Show(localMod.Name, localMod.DisplayName, MenuID.FancyUI, sourceState, localMod: localMod, description: localMod.properties.description, url: localMod.properties.homepage);
+            }
+        }
+
+        public sealed class WorkshopModInfo(ModDownloadItem downloadItem) : IInfo
+        {
+            public bool ShowIcon => true;
+
+            public void ShowInfo(UIState sourceState)
+            {
+                SoundEngine.PlaySound(in SoundID.MenuOpen);
+                // new DumbExtraModInfo().Show(downloadItem.ModName, downloadItem.DisplayName, MenuID.FancyUI, sourceState, description: downloadItem., url: localMod.properties.homepage);
+                Utils.OpenToURL(Interface.modBrowser.SocialBackend.GetModWebPage(downloadItem.PublishId));
+            }
+        }
+
         // Need to handle this stuff manually to avoid deadlocks since
         // tModLoader's utilities are asynchronous.
         private static readonly HttpClient icon_client = new();
@@ -197,17 +235,17 @@ internal sealed class UIRecommendedMods(List<ModRecommendations> recommendations
         public static RecommendedMod FromLocalMod(LocalMod localMod)
         {
             using var _ = localMod.modFile.Open();
-            return new RecommendedMod(localMod.Name, $"{localMod.DisplayName} v{localMod.Version}", ModLoader.GetModIcon(localMod.modFile));
+            return new RecommendedMod(localMod.Name, $"{localMod.DisplayName} v{localMod.Version}", ModLoader.GetModIcon(localMod.modFile), new LocalModInfo(localMod));
         }
 
         public static RecommendedMod FromUnknown(string modName)
         {
-            return new RecommendedMod(modName, Language.GetTextValue("Mods.PackBuilder.UI.RecommendsMods.UnknownMod", modName), null);
+            return new RecommendedMod(modName, Language.GetTextValue("Mods.PackBuilder.UI.RecommendsMods.UnknownMod", modName), null, new NoneInfo());
         }
 
         public static RecommendedMod FromNoConnection(string modName)
         {
-            return new RecommendedMod(modName, Language.GetTextValue("Mods.PackBuilder.UI.RecommendsMods.NoConnectionMod", modName), null);
+            return new RecommendedMod(modName, Language.GetTextValue("Mods.PackBuilder.UI.RecommendsMods.NoConnectionMod", modName), null, new NoneInfo());
         }
 
         public static RecommendedMod FromWorkshop(ModDownloadItem downloadItem)
@@ -218,7 +256,7 @@ internal sealed class UIRecommendedMods(List<ModRecommendations> recommendations
                 displayName = Language.GetTextValue("Mods.PackBuilder.UI.RecommendsMods.BannedMod", displayName);
             }
 
-            return new RecommendedMod(downloadItem.ModName, displayName, GetWorkshopIcon(downloadItem.ModIconUrl), DownloadItem: downloadItem);
+            return new RecommendedMod(downloadItem.ModName, displayName, GetWorkshopIcon(downloadItem.ModIconUrl), new WorkshopModInfo(downloadItem), DownloadItem: downloadItem);
         }
 
         private static Asset<Texture2D>? GetWorkshopIcon(string? url)
@@ -262,11 +300,13 @@ internal sealed class UIRecommendedMods(List<ModRecommendations> recommendations
             }
         }
 
+        private readonly UIState state;
         private bool needsUpdating;
         private int modIconAdjust;
 
-        public RecommendedModItem(RecommendedMod recommendedMod)
+        public RecommendedModItem(UIState state, RecommendedMod recommendedMod)
         {
+            this.state = state;
             RecommendedMod = recommendedMod;
 
             BorderColor = new Color(89, 116, 213) * 0.7f;
@@ -314,9 +354,39 @@ internal sealed class UIRecommendedMods(List<ModRecommendations> recommendations
 
             modIconAdjust = 85;
 
+            if (RecommendedMod.InfoProvider.ShowIcon)
+            {
+                var bottomRightRowOffset = -36;
+                var moreInfoButton = new UIImage(UICommon.ButtonModInfoTexture)
+                {
+                    RemoveFloatingPointsFromDrawPosition = true,
+                    Width = { Pixels = 36 },
+                    Height = { Pixels = 36 },
+                    Left = { Pixels = modIconAdjust },
+                    Top = { Pixels = 40 }
+                };
+                moreInfoButton.OnLeftClick += ShowMoreInfo;
+                moreInfoButton.OnDraw += e =>
+                {
+                    if (e.IsMouseHovering)
+                    {
+                        UICommon.TooltipMouseText(Language.GetTextValue("tModLoader.ModsMoreInfo"));
+                    }
+                };
+                Append(moreInfoButton);
+
+                modIconAdjust += 36 + 5;
+            }
+
             // TODO: ModStateText
 
             RecalculateChildren();
+        }
+
+        private void ShowMoreInfo(UIMouseEvent evt, UIElement listeningElement)
+        {
+            SoundEngine.PlaySound(in SoundID.MenuOpen);
+            RecommendedMod.InfoProvider.ShowInfo(state);
         }
 
         public override void MouseOver(UIMouseEvent evt)
@@ -334,7 +404,7 @@ internal sealed class UIRecommendedMods(List<ModRecommendations> recommendations
             base.DrawSelf(spriteBatch);
 
             var innerDims = GetInnerDimensions();
-            var dividerPos = new Vector2(innerDims.X + 5f + modIconAdjust, _innerDimensions.Y + 30f);
+            var dividerPos = new Vector2(innerDims.X + 5f + /*modIconAdjust*/ 84, _innerDimensions.Y + 30f);
             {
                 spriteBatch.Draw(UICommon.DividerTexture.Value, dividerPos, null, Color.White, 0f, Vector2.Zero, new Vector2((_innerDimensions.Width - 10f - modIconAdjust) / 8f, 1f), SpriteEffects.None, 0f);
             }
@@ -618,11 +688,11 @@ internal sealed class UIRecommendedMods(List<ModRecommendations> recommendations
             {
                 if (mods.TryGetValue(recommendation, out var resolvedMod))
                 {
-                    list.Add(new RecommendedModItem(resolvedMod));
+                    list.Add(new RecommendedModItem(this, resolvedMod));
                 }
                 else
                 {
-                    list.Add(new RecommendedModItem(RecommendedMod.FromUnknown(recommendation)));
+                    list.Add(new RecommendedModItem(this, RecommendedMod.FromUnknown(recommendation)));
                 }
             }
         }
@@ -726,3 +796,222 @@ internal sealed class UIRecommendedMods(List<ModRecommendations> recommendations
         UILinkPointNavigator.Shortcuts.BackButtonCommand = 7;
     }
 }
+
+// Just taken and modified from UIModInfo
+#nullable disable
+internal sealed class DumbExtraModInfo : UIState, IHaveBackButtonCommand
+{
+    public UIState PreviousUIState { get; set; }
+
+    private UIElement _uIElement;
+    private UIMessageBox _modInfo;
+    private UITextPanel<string> _uITextPanel;
+    private UIAutoScaleTextTextPanel<string> _modHomepageButton;
+    private UIAutoScaleTextTextPanel<string> _modSteamButton;
+    private readonly UILoaderAnimatedImage _loaderElement = new UILoaderAnimatedImage(0.5f, 0.5f);
+
+    private int _gotoMenu;
+    private UIState _gotoState;
+    private string _url = string.Empty;
+    private string _info = string.Empty;
+    private string _modName = string.Empty;
+    private string _modDisplayName = string.Empty;
+    private ModPubId_t _publishedFileId;
+    private bool _loading;
+    private bool _ready;
+
+    private CancellationTokenSource _cts;
+
+    public override void OnInitialize()
+    {
+        _uIElement = new UIElement
+        {
+            Width = { Percent = 0.8f },
+            MaxWidth = new StyleDimension(800f, 0f), //UICommon.MaxPanelWidth,
+            Top = { Pixels = 220 },
+            Height = { Pixels = -220, Percent = 1f },
+            HAlign = 0.5f
+        };
+
+        var uIPanel = new UIPanel
+        {
+            Width = { Percent = 1f },
+            Height = { Pixels = -110, Percent = 1f },
+            BackgroundColor = UICommon.MainPanelBackground
+        };
+        _uIElement.Append(uIPanel);
+
+        _modInfo = new UIMessageBox(string.Empty)
+        {
+            Width = { Pixels = -25, Percent = 1f },
+            Height = { Percent = 1f }
+        };
+        uIPanel.Append(_modInfo);
+
+        var uIScrollbar = new UIScrollbar
+        {
+            Height = { Pixels = -12, Percent = 1f },
+            VAlign = 0.5f,
+            HAlign = 1f
+        }.WithView(100f, 1000f);
+        uIPanel.Append(uIScrollbar);
+
+        _modInfo.SetScrollbar(uIScrollbar);
+        _uITextPanel = new UITextPanel<string>(Language.GetTextValue("tModLoader.ModInfoHeader"), 0.8f, true)
+        {
+            HAlign = 0.5f,
+            Top = { Pixels = -35 },
+            BackgroundColor = UICommon.DefaultUIBlue
+        }.WithPadding(15f);
+        _uIElement.Append(_uITextPanel);
+
+        var backButton = new UIAutoScaleTextTextPanel<string>(Language.GetTextValue("UI.Back"))
+        {
+            Width = { Pixels = -10, Percent = 1f / 3f },
+            Height = { Pixels = 40 },
+            HAlign = 0f,
+            VAlign = 1f,
+            Top = { Pixels = -65 }
+        }.WithFadedMouseOver();
+        backButton.OnLeftClick += BackClick;
+        _uIElement.Append(backButton);
+
+        _modHomepageButton = new UIAutoScaleTextTextPanel<string>(Language.GetTextValue("tModLoader.ModInfoVisitHomepage"))
+        {
+            Width = { Pixels = -10, Percent = 1f / 3f },
+            Height = { Pixels = 40 },
+            HAlign = 0.5f,
+            VAlign = 1f,
+            Top = { Pixels = -65 }
+        }.WithFadedMouseOver();
+        _modHomepageButton.OnLeftClick += VisitModHomePage;
+
+        _modSteamButton = new UIAutoScaleTextTextPanel<string>(Language.GetTextValue("tModLoader.ModInfoVisitSteampage"))
+        {
+            Width = { Pixels = -10, Percent = 1f / 3f },
+            Height = { Pixels = 40 },
+            HAlign = 1f,
+            VAlign = 1f,
+            Top = { Pixels = -65 }
+        }.WithFadedMouseOver();
+        _modSteamButton.OnLeftClick += VisitModHostPage;
+
+        Append(_uIElement);
+    }
+
+    public void HandleBackButtonUsage()
+    {
+        Main.menuMode = _gotoMenu;
+
+        if (_gotoState is not null)
+        {
+            Main.MenuUI.SetState(_gotoState);
+        }
+    }
+
+    internal void Show(string modName, string displayName, int gotoMenu, UIState gotoState, LocalMod localMod = null, string realPublishId = null, string description = "", string url = "")
+    {
+        _modName = modName;
+        _modDisplayName = displayName;
+        _gotoMenu = gotoMenu;
+        _gotoState = gotoState;
+        _info = description;
+        if (_info.Equals(""))
+        {
+            _info = Language.GetTextValue("tModLoader.ModInfoNoDescriptionAvailable");
+        }
+        _url = url;
+        if (realPublishId is not null)
+            _publishedFileId = new ModPubId_t() { m_ModPubId = realPublishId };
+        else if (localMod != null && WorkshopHelper.GetPublishIdLocal(localMod.modFile, out ulong publishId))
+            _publishedFileId = new ModPubId_t() { m_ModPubId = publishId.ToString() };
+        else
+            _publishedFileId = default;
+
+        Main.gameMenu = true;
+        Main.menuMode = MenuID.FancyUI;
+        Main.MenuUI.SetState(this);
+    }
+
+    public override void OnDeactivate()
+    {
+        base.OnDeactivate();
+
+        _info = string.Empty;
+        _gotoMenu = 0;
+        _modName = string.Empty;
+        _modDisplayName = string.Empty;
+        _url = string.Empty;
+        _modHomepageButton.Remove();
+        _modSteamButton.Remove();
+    }
+
+    private void BackClick(UIMouseEvent evt, UIElement listeningElement)
+    {
+        SoundEngine.PlaySound(SoundID.MenuClose);
+        HandleBackButtonUsage();
+    }
+
+    private void VisitModHomePage(UIMouseEvent evt, UIElement listeningElement)
+    {
+        SoundEngine.PlaySound(10);
+        Utils.OpenToURL(_url);
+    }
+
+    private void VisitModHostPage(UIMouseEvent evt, UIElement listeningElement)
+    {
+        SoundEngine.PlaySound(10);
+        VisitModHostPageInner();
+    }
+
+    private void VisitModHostPageInner()
+    {
+        Utils.OpenToURL(Interface.modBrowser.SocialBackend.GetModWebPage(_publishedFileId));
+    }
+
+    public override void Draw(SpriteBatch spriteBatch)
+    {
+        base.Draw(spriteBatch);
+
+        UILinkPointNavigator.Shortcuts.BackButtonCommand = 100;
+        UILinkPointNavigator.Shortcuts.BackButtonGoto = _gotoMenu;
+
+        if (_modHomepageButton.IsMouseHovering)
+        {
+            UICommon.TooltipMouseText(_url);
+        }
+    }
+
+    public override void OnActivate()
+    {
+        _modInfo.SetText(_info);
+        _uITextPanel.SetText(Language.GetTextValue("tModLoader.ModInfoHeader") + _modDisplayName, 0.8f, true);
+        _loading = false;
+        _ready = true;
+    }
+
+    public override void Update(GameTime gameTime)
+    {
+        if (!_loading && _ready)
+        {
+            _modInfo.SetText(_info);
+
+            if (!string.IsNullOrEmpty(_url))
+            {
+                _uIElement.Append(_modHomepageButton);
+            }
+
+            if (!string.IsNullOrEmpty(_publishedFileId.m_ModPubId))
+            {
+                _uIElement.Append(_modSteamButton);
+            }
+
+            Recalculate();
+            _modInfo.RemoveChild(_loaderElement);
+            _ready = false;
+        }
+
+        base.Update(gameTime);
+    }
+}
+#nullable enable
