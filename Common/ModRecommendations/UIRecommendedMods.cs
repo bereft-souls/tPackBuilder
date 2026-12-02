@@ -378,6 +378,27 @@ internal sealed class UIRecommendedMods(List<ModRecommendations> recommendations
                 modIconAdjust += 36 + 5;
             }
 
+            if (RecommendedMod.DownloadItem is { } downloadItem)
+            {
+                var downloadButton = new UIImage(UICommon.ButtonDownloadMultipleTexture)
+                {
+                    RemoveFloatingPointsFromDrawPosition = true,
+                    Width = { Pixels = 36 },
+                    Height = { Pixels = 36 },
+                    Left = { Pixels = modIconAdjust },
+                    Top = { Pixels = 40 }
+                };
+                downloadButton.OnLeftClick += DownloadWithDeps;
+                downloadButton.OnDraw += e =>
+                {
+                    if (e.IsMouseHovering)
+                    {
+                        UICommon.TooltipMouseText(Language.GetTextValue("tModLoader.MBDownloadWithDependencies"));
+                    }
+                };
+                Append(downloadButton);
+            }
+
             // TODO: ModStateText
 
             RecalculateChildren();
@@ -387,6 +408,26 @@ internal sealed class UIRecommendedMods(List<ModRecommendations> recommendations
         {
             SoundEngine.PlaySound(in SoundID.MenuOpen);
             RecommendedMod.InfoProvider.ShowInfo(state);
+        }
+
+        private async void DownloadWithDeps(UIMouseEvent evt, UIElement listeningElement)
+        {
+            SoundEngine.PlaySound(SoundID.MenuTick);
+
+            if (RecommendedMod.DownloadItem is not { } downloadItem)
+            {
+                return;
+            }
+
+            var success = await Interface.modBrowser.DownloadMods([downloadItem]);
+            if (success)
+            {
+                Main.QueueMainThreadAction(() =>
+                {
+                    Main.menuMode = MenuID.FancyUI;
+                    Main.MenuUI.SetState(state);
+                });
+            }
         }
 
         public override void MouseOver(UIMouseEvent evt)
