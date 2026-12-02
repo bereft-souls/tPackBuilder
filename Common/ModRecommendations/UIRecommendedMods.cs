@@ -198,13 +198,22 @@ internal sealed class UIRecommendedMods(List<ModRecommendations> recommendations
 
     private sealed class RecommendedModItem : UIPanel
     {
-        private RecommendedMod recommendedMod;
-        private int lastLocalVersion;
+        private RecommendedMod RecommendedMod
+        {
+            get;
+            set
+            {
+                needsUpdating = true;
+                field = value;
+            }
+        }
+
+        private bool needsUpdating;
         private int modIconAdjust;
 
         public RecommendedModItem(RecommendedMod recommendedMod)
         {
-            this.recommendedMod = recommendedMod;
+            RecommendedMod = recommendedMod;
 
             BorderColor = new Color(89, 116, 213) * 0.7f;
             Height.Set(92f, 0f);
@@ -216,9 +225,11 @@ internal sealed class UIRecommendedMods(List<ModRecommendations> recommendations
 
         private void UpdatePanelLook()
         {
+            needsUpdating = false;
+
             RemoveAllChildren();
 
-            var visibilityToggle = VisibilityToggle.Recommended(recommendedMod.InternalName);
+            var visibilityToggle = VisibilityToggle.Recommended(RecommendedMod.InternalName);
             {
                 visibilityToggle.HAlign = 1f;
                 visibilityToggle.Top.Set(4f, 0f);
@@ -226,8 +237,8 @@ internal sealed class UIRecommendedMods(List<ModRecommendations> recommendations
             }
             Append(visibilityToggle);
 
-            var name = recommendedMod.DisplayName;
-            var modIconAsset = recommendedMod.Icon ?? Mod.PlaceholderModIcon;
+            var name = RecommendedMod.DisplayName;
+            var modIconAsset = RecommendedMod.Icon ?? Mod.PlaceholderModIcon;
 
             modIconAdjust = 84;
             var modIcon = new UIImage(modIconAsset);
@@ -279,9 +290,8 @@ internal sealed class UIRecommendedMods(List<ModRecommendations> recommendations
         {
             base.Update(gameTime);
 
-            if (lastLocalVersion != LocalMods.CurrentVersion)
+            if (needsUpdating)
             {
-                lastLocalVersion = LocalMods.CurrentVersion;
                 UpdatePanelLook();
             }
         }
