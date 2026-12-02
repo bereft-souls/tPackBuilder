@@ -403,10 +403,11 @@ internal sealed class UIRecommendedMods(List<ModRecommendations> recommendations
         {
             base.DrawSelf(spriteBatch);
 
+            var adjust = 84; //modIconAdjust;
             var innerDims = GetInnerDimensions();
-            var dividerPos = new Vector2(innerDims.X + 5f + /*modIconAdjust*/ 84, _innerDimensions.Y + 30f);
+            var dividerPos = new Vector2(innerDims.X + 5f + adjust, _innerDimensions.Y + 30f);
             {
-                spriteBatch.Draw(UICommon.DividerTexture.Value, dividerPos, null, Color.White, 0f, Vector2.Zero, new Vector2((_innerDimensions.Width - 10f - modIconAdjust) / 8f, 1f), SpriteEffects.None, 0f);
+                spriteBatch.Draw(UICommon.DividerTexture.Value, dividerPos, null, Color.White, 0f, Vector2.Zero, new Vector2((_innerDimensions.Width - 10f - adjust) / 8f, 1f), SpriteEffects.None, 0f);
             }
         }
 
