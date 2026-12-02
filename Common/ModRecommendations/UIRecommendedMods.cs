@@ -3,6 +3,9 @@ using Microsoft.Xna.Framework.Graphics;
 using ReLogic.Content;
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using Terraria;
@@ -14,6 +17,8 @@ using Terraria.Localization;
 using Terraria.ModLoader;
 using Terraria.ModLoader.Core;
 using Terraria.ModLoader.UI;
+using Terraria.ModLoader.UI.ModBrowser;
+using Terraria.Social.Steam;
 using Terraria.UI;
 using Terraria.UI.Chat;
 using Terraria.UI.Gamepad;
@@ -182,8 +187,13 @@ internal sealed class UIRecommendedMods(List<ModRecommendations> recommendations
         }
     }
 
-    private sealed record RecommendedMod(string InternalName, string DisplayName, Asset<Texture2D>? Icon)
+    private sealed record RecommendedMod(string InternalName, string DisplayName, Asset<Texture2D>? Icon, ModDownloadItem? DownloadItem = null)
     {
+        // Need to handle this stuff manually to avoid deadlocks since
+        // tModLoader's utilities are asynchronous.
+        private static readonly HttpClient icon_client = new();
+        private static readonly Dictionary<string, Asset<Texture2D>> icon_cache = [];
+
         public static RecommendedMod FromLocalMod(LocalMod localMod)
         {
             using var _ = localMod.modFile.Open();
@@ -193,6 +203,50 @@ internal sealed class UIRecommendedMods(List<ModRecommendations> recommendations
         public static RecommendedMod FromUnknown(string modName)
         {
             return new RecommendedMod(modName, Language.GetTextValue("Mods.PackBuilder.UI.RecommendsMods.UnknownMod", modName), null);
+        }
+
+        public static RecommendedMod FromNoConnection(string modName)
+        {
+            return new RecommendedMod(modName, Language.GetTextValue("Mods.PackBuilder.UI.RecommendsMods.NoConnectionMod", modName), null);
+        }
+
+        public static RecommendedMod FromWorkshop(ModDownloadItem downloadItem)
+        {
+            var displayName = $"{downloadItem.DisplayName} v{downloadItem.Version}";
+            if (downloadItem.Banned)
+            {
+                displayName = Language.GetTextValue("Mods.PackBuilder.UI.RecommendsMods.BannedMod", displayName);
+            }
+
+            return new RecommendedMod(downloadItem.ModName, displayName, GetWorkshopIcon(downloadItem.ModIconUrl), DownloadItem: downloadItem);
+        }
+
+        private static Asset<Texture2D>? GetWorkshopIcon(string? url)
+        {
+            if (string.IsNullOrEmpty(url))
+            {
+                return null;
+            }
+
+            if (icon_cache.TryGetValue(url, out var icon))
+            {
+                return icon;
+            }
+
+            try
+            {
+                var bytes = icon_client.GetByteArrayAsync(url).GetAwaiter().GetResult();
+                using (var ms = new MemoryStream(bytes))
+                {
+                    icon = Main.Assets.CreateUntracked<Texture2D>(ms, ".png");
+                }
+                return icon_cache[url] = icon;
+            }
+            catch
+            {
+                // ignore
+                return null;
+            }
         }
     }
 
@@ -300,7 +354,8 @@ internal sealed class UIRecommendedMods(List<ModRecommendations> recommendations
     public UIState? PreviousUIState { get; set; }
 
     private CancellationTokenSource? cts;
-    private Task<LocalMod[]>? localModsTask;
+    private Dictionary<string, RecommendedMod> mods = [];
+    private Task<Dictionary<string, RecommendedMod>>? resolveModsTask;
     private UIElement? modPanel;
     private UIList? modList;
     private UILoaderAnimatedImage? uiLoader;
@@ -524,29 +579,19 @@ internal sealed class UIRecommendedMods(List<ModRecommendations> recommendations
         cts = null;
     }
 
-    private readonly Dictionary<string, LocalMod> localMods = [];
-
     public override void Update(GameTime gameTime)
     {
         base.Update(gameTime);
 
         var updateNeeded = false;
-        if (localModsTask is { IsCompleted: true })
+        if (resolveModsTask is { IsCompleted: true })
         {
-            var result = localModsTask.Result;
-            {
-                localMods.Clear();
-
-                foreach (var mod in result)
-                {
-                    localMods[mod.Name] = mod;
-                }
-            }
+            mods = resolveModsTask.Result;
 
             updateNeeded = true;
             needToRemoveLoading = true;
             loading = false;
-            localModsTask = null;
+            resolveModsTask = null;
         }
 
         if (needToRemoveLoading && uiLoader is not null)
@@ -571,10 +616,9 @@ internal sealed class UIRecommendedMods(List<ModRecommendations> recommendations
 
             foreach (var recommendation in recommendedMods)
             {
-                // TODO: look up on workshop
-                if (localMods.TryGetValue(recommendation, out var localMod))
+                if (mods.TryGetValue(recommendation, out var resolvedMod))
                 {
-                    list.Add(new RecommendedModItem(RecommendedMod.FromLocalMod(localMod)));
+                    list.Add(new RecommendedModItem(resolvedMod));
                 }
                 else
                 {
@@ -586,7 +630,7 @@ internal sealed class UIRecommendedMods(List<ModRecommendations> recommendations
 
     private void DeferPopulate()
     {
-        if (localModsTask is not null)
+        if (resolveModsTask is not null)
         {
             return;
         }
@@ -602,9 +646,50 @@ internal sealed class UIRecommendedMods(List<ModRecommendations> recommendations
 
         Recalculate();
 
-        localModsTask = Task.Run(() => {
-            return ModOrganizer.FindMods(logDuplicates: false);
+        resolveModsTask = Task.Run(() => {
+            var resolvedMods = new Dictionary<string, RecommendedMod>();
+
+            var localMods = ModOrganizer.FindMods(logDuplicates: false);
+            foreach (var localMod in localMods)
+            {
+                resolvedMods[localMod.Name] = RecommendedMod.FromLocalMod(localMod);
+            }
+
+            var workshopCandidates = recommendations.SelectMany(x => x.Recommendations).Distinct().Except(resolvedMods.Keys);
+            foreach (var workshopMod in workshopCandidates)
+            {
+                if (LoadFromWorkshop(workshopMod) is { } workshopEntry)
+                {
+                    resolvedMods[workshopMod] = workshopEntry;
+                }
+            }
+
+            return resolvedMods;
         }, cts?.Token ?? CancellationToken.None);
+
+        return;
+
+        static RecommendedMod? LoadFromWorkshop(string modName)
+        {
+            if (!SteamedWraps.SteamAvailable)
+            {
+                return RecommendedMod.FromNoConnection(modName);
+            }
+
+            var state = WorkshopHelper.QueryHelper.AQueryInstance.TryGetModDownloadItem(modName, out var item);
+
+            if (!SteamedWraps.SteamAvailable)
+            {
+                return RecommendedMod.FromNoConnection(modName);
+            }
+
+            if (state != WorkshopHelper.WorkshopSearchReturnState.Success || item is null)
+            {
+                return null;
+            }
+
+            return RecommendedMod.FromWorkshop(item);
+        }
     }
 
     public void Show(int backMenu, UIState? backState = null)

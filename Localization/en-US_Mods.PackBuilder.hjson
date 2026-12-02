@@ -68,6 +68,8 @@ UI: {
 		IgnoreRecommended: Ignore this recommendation
 		ShowRecommended: Show this recommendation
 		UnknownMod: "{0} (unknown mod)"
+		NoConnectionMod: "{0} (can't connect to workshop)"
+		BannedMod: "{0} (banned from workshop)"
 		IgnoreAllButton: Ignore All
 		RefreshListButton: Refresh List
 		SkipButton: Skip
