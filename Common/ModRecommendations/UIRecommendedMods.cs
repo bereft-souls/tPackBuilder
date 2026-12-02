@@ -23,6 +23,7 @@ using Terraria.Social.Steam;
 using Terraria.UI;
 using Terraria.UI.Chat;
 using Terraria.UI.Gamepad;
+using static ReLogic.Peripherals.RGB.Corsair.CorsairDeviceGroup;
 
 namespace PackBuilder.Common.ModRecommendations;
 
@@ -639,6 +640,7 @@ internal sealed class UIRecommendedMods(List<ModRecommendations> recommendations
 
     private void ButtonReloadMods(UIMouseEvent evt, UIElement listeningElement)
     {
+        SoundEngine.PlaySound(SoundID.MenuOpen);
         // TODO
     }
 
@@ -649,16 +651,35 @@ internal sealed class UIRecommendedMods(List<ModRecommendations> recommendations
 
     private void ButtonEnableAll(UIMouseEvent evt, UIElement listeningElement)
     {
+        SoundEngine.PlaySound(SoundID.MenuTick);
         // TODO
     }
 
-    private void ButtonDownloadAll(UIMouseEvent evt, UIElement listeningElement)
+    private async void ButtonDownloadAll(UIMouseEvent evt, UIElement listeningElement)
     {
-        // TODO
+        SoundEngine.PlaySound(SoundID.MenuTick);
+
+        var downloads = mods.Values.Where(x => x.DownloadItem is not null).Select(x => x.DownloadItem).ToList();
+        if (downloads.Count == 0)
+        {
+            return;
+        }
+
+        var success = await Interface.modBrowser.DownloadMods(downloads);
+        if (success)
+        {
+            Main.QueueMainThreadAction(() =>
+            {
+                Main.menuMode = MenuID.FancyUI;
+                Main.MenuUI.SetState(this);
+            });
+        }
     }
 
     private void ButtonIgnoreAll(UIMouseEvent evt, UIElement listeningElement)
     {
+        SoundEngine.PlaySound(SoundID.MenuTick);
+
         foreach (var (_, mods) in recommendations)
         {
             foreach (var mod in mods)
@@ -670,6 +691,7 @@ internal sealed class UIRecommendedMods(List<ModRecommendations> recommendations
 
     private void ButtonRefreshList(UIMouseEvent evt, UIElement listeningElement)
     {
+        SoundEngine.PlaySound(SoundID.MenuTick);
         DeferPopulate();
     }
 
