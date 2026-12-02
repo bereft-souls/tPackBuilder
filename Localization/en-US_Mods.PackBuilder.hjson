@@ -63,12 +63,32 @@ UI: {
 		Footer: Click to manage recommended mods
 		UIHeader: Recommended Mods
 		UIExplanation: While not required, {0} {^0:mod;mods} {^0:recommends;recommend} the following mods for a better experience:
-		AskLaterButton: Ask Later
-		IgnoreButton: Don't Ask Again
 		IgnoreRecommender: Ignore all recommendations from this mod
 		ShowRecommender: Show all recommendations from this mod
 		IgnoreRecommended: Ignore this recommendation
 		ShowRecommended: Show this recommendation
 		UnknownMod: "{0} (unknown mod)"
+		IgnoreAllButton: Ignore All
+		RefreshListButton: Refresh List
+		SkipButton: Skip
+		ReloadModsTip:
+			'''
+			Reloads your mods if any were enabled/disabled
+			Continues without reloading if no changes were made
+			'''
+		BackTip: Return to the mod list without reloading
+		SkipTip: Skip without reloading mods
+		EnableAllTip: Enables every installed mod in the list
+		DownloadAllTip: Downloads every uninstalled mod in the list
+		IgnoreAllTip:
+			'''
+			Marks every recommendation in the list as ignored
+			Ignored recommendations won't be prompted for installation on subsequent reloads
+			'''
+		RefreshListTip:
+			'''
+			Refreshes the list
+			Useful if any mods are added locally or there are issues with downloading
+			'''
 	}
 }

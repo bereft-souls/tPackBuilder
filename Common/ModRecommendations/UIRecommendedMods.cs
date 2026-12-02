@@ -307,9 +307,12 @@ internal sealed class UIRecommendedMods(List<ModRecommendations> recommendations
     private bool loading;
     private bool needToRemoveLoading;
 
-    private UITextPanel<LocalizedText>? backOrContinueButton;
-    private UITextPanel<LocalizedText>? ignoreButton;
-    private UITextPanel<LocalizedText>? downloadOrEnableAllButton;
+    private UIAutoScaleTextTextPanel<LocalizedText>? reloadModsButton;
+    private UIAutoScaleTextTextPanel<LocalizedText>? cancelOrSkipButton;
+    private UIAutoScaleTextTextPanel<LocalizedText>? enableAllButton;
+    private UIAutoScaleTextTextPanel<LocalizedText>? downloadAllButton;
+    private UIAutoScaleTextTextPanel<LocalizedText>? ignoreAllButton;
+    private UIAutoScaleTextTextPanel<LocalizedText>? refreshListButton;
 
     private int gotoMenu;
     private UIState? gotoState;
@@ -330,7 +333,7 @@ internal sealed class UIRecommendedMods(List<ModRecommendations> recommendations
         var panel = new UIPanel();
         {
             panel.Width = StyleDimension.FromPercent(1f);
-            panel.Height = StyleDimension.FromPixelsAndPercent(-100, 1f);
+            panel.Height = StyleDimension.FromPixelsAndPercent(-110, 1f);
             panel.BackgroundColor = UICommon.MainPanelBackground;
         }
         area.Append(panel);
@@ -402,58 +405,62 @@ internal sealed class UIRecommendedMods(List<ModRecommendations> recommendations
 
         // Bottom buttons
         {
-            var buttons = new List<UITextPanel<LocalizedText>>();
-            var testScale = 0.7f;
-            if (shownVoluntarily)
+            var cancelOrSkipKey = shownVoluntarily ? "UI.Back" : "Mods.PackBuilder.UI.RecommendsMods.SkipButton";
+            var cancelOrSkipTip = shownVoluntarily ? "Back" : "Skip";
+            var buttons = new UIAutoScaleTextTextPanel<LocalizedText>[]
             {
-                backOrContinueButton = new UITextPanel<LocalizedText>(Language.GetText("UI.Back"), testScale, large: true);
+                reloadModsButton = MakeButton("ReloadMods", "tModLoader.ModsReloadMods"), enableAllButton = MakeButton("EnableAll", "tModLoader.ModsEnableAll"), ignoreAllButton = MakeButton("IgnoreAll", "Mods.PackBuilder.UI.RecommendsMods.IgnoreAllButton"),
+                cancelOrSkipButton = MakeButton(cancelOrSkipTip, cancelOrSkipKey), downloadAllButton = MakeButton("DownloadAll", "tModLoader.MBDownloadAll"), refreshListButton = MakeButton("RefreshList", "Mods.PackBuilder.UI.RecommendsMods.RefreshListButton"),
+            };
+
+            var widthFactor = 1f / 3f;
+            var haligns = new[] { 0f, 0.5f, 1f };
+            var tops = new[] { -65f, -20f };
+
+            for (var i = 0; i < buttons.Length; i++)
+            {
+                var button = buttons[i];
                 {
-                    backOrContinueButton.OnLeftClick += ClickBack;
+                    button.Width = StyleDimension.FromPixelsAndPercent(-10f, widthFactor);
+                    button.Height = StyleDimension.FromPixels(40f);
+                    button.VAlign = 1f;
+                    button.HAlign = haligns[i % haligns.Length];
+                    button.Top = StyleDimension.FromPixels(tops[i / (buttons.Length / tops.Length)]);
+                    button.WithFadedMouseOver();
                 }
-                buttons.Add(backOrContinueButton);
-            }
-            else
-            {
-                testScale = 0.55f;
-
-                backOrContinueButton = new UITextPanel<LocalizedText>(Language.GetText("Mods.PackBuilder.UI.RecommendsMods.AskLaterButton" /* "tModLoader.Continue" */), testScale, large: true);
-                {
-                    backOrContinueButton.OnLeftClick += ClickContinue;
-                }
-                buttons.Add(backOrContinueButton);
-
-                ignoreButton = new UITextPanel<LocalizedText>(Language.GetText("Mods.PackBuilder.UI.RecommendsMods.IgnoreButton"), testScale, large: true);
-                {
-                    ignoreButton.OnLeftClick += ClickIgnore;
-                }
-                buttons.Add(ignoreButton);
-            }
-
-            downloadOrEnableAllButton = new UITextPanel<LocalizedText>(Language.GetText("tModLoader.MBDownloadAll"), testScale, large: true);
-            {
-                downloadOrEnableAllButton.OnLeftClick += ClickDownloadOrEnableAll;
-            }
-            buttons.Add(downloadOrEnableAllButton);
-
-            var widthFactor = 1f / buttons.Count;
-            var buttonIndex = 0;
-            foreach (var button in buttons)
-            {
-                button.Width = StyleDimension.FromPixelsAndPercent(-6f, widthFactor);
-                button.Height = StyleDimension.FromPixels(50f);
-                button.VAlign = 1f;
-                button.HAlign = buttonIndex / (float)(buttons.Count - 1);
-                button.Top = StyleDimension.FromPixels(-45f);
-                button.WithFadedMouseOver();
                 area.Append(button);
-
-                buttonIndex++;
             }
         }
 
         Append(area);
 
         // PopulateList(modList);
+
+        return;
+
+        static UIAutoScaleTextTextPanel<LocalizedText> MakeButton(string tooltipPart, string fullKey, Color? textColor = null)
+        {
+            var button = new UIAutoScaleTextTextPanel<LocalizedText>(Language.GetText(fullKey));
+            {
+                if (textColor.HasValue)
+                {
+                    button.TextColor = textColor.Value;
+                }
+
+                var key = $"Mods.PackBuilder.UI.RecommendsMods.{tooltipPart}Tip";
+                if (Language.Exists(key))
+                {
+                    button.OnDraw += e =>
+                    {
+                        if (e.IsMouseHovering)
+                        {
+                            UICommon.TooltipMouseText(Language.GetTextValue(key));
+                        }
+                    };
+                }
+            }
+            return button;
+        }
     }
 
     public override void OnActivate()
@@ -545,23 +552,6 @@ internal sealed class UIRecommendedMods(List<ModRecommendations> recommendations
         localModsTask = Task.Run(() => {
             return ModOrganizer.FindMods(logDuplicates: false);
         }, cts?.Token ?? CancellationToken.None);
-    }
-
-    private void ClickIgnore(UIMouseEvent evt, UIElement listeningElement)
-    {
-    }
-
-    private void ClickDownloadOrEnableAll(UIMouseEvent evt, UIElement listeningElement)
-    {
-    }
-
-    private void ClickBack(UIMouseEvent evt, UIElement listeningElement)
-    {
-        HandleBackButtonUsage();
-    }
-
-    private void ClickContinue(UIMouseEvent evt, UIElement listeningElement)
-    {
     }
 
     public void Show(int backMenu, UIState? backState = null)
