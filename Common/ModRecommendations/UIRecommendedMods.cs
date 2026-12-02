@@ -413,6 +413,13 @@ internal sealed class UIRecommendedMods(List<ModRecommendations> recommendations
                 cancelOrSkipButton = MakeButton(cancelOrSkipTip, cancelOrSkipKey), downloadAllButton = MakeButton("DownloadAll", "tModLoader.MBDownloadAll"), refreshListButton = MakeButton("RefreshList", "Mods.PackBuilder.UI.RecommendsMods.RefreshListButton"),
             };
 
+            reloadModsButton.OnLeftClick += ButtonReloadMods;
+            cancelOrSkipButton.OnLeftClick += ButtonCancelOrSkip;
+            enableAllButton.OnLeftClick += ButtonEnableAll;
+            downloadAllButton.OnLeftClick += ButtonDownloadAll;
+            ignoreAllButton.OnLeftClick += ButtonIgnoreAll;
+            refreshListButton.OnLeftClick += ButtonRefreshList;
+
             var widthFactor = 1f / 3f;
             var haligns = new[] { 0f, 0.5f, 1f };
             var tops = new[] { -65f, -20f };
@@ -463,14 +470,48 @@ internal sealed class UIRecommendedMods(List<ModRecommendations> recommendations
         }
     }
 
+    private void ButtonReloadMods(UIMouseEvent evt, UIElement listeningElement)
+    {
+        // TODO
+    }
+
+    private void ButtonCancelOrSkip(UIMouseEvent evt, UIElement listeningElement)
+    {
+        HandleBackButtonUsage();
+    }
+
+    private void ButtonEnableAll(UIMouseEvent evt, UIElement listeningElement)
+    {
+        // TODO
+    }
+
+    private void ButtonDownloadAll(UIMouseEvent evt, UIElement listeningElement)
+    {
+        // TODO
+    }
+
+    private void ButtonIgnoreAll(UIMouseEvent evt, UIElement listeningElement)
+    {
+        foreach (var (_, mods) in recommendations)
+        {
+            foreach (var mod in mods)
+            {
+                IgnoredRecommendations.SetIgnoredRecommendation(mod, true);
+            }
+        }
+    }
+
+    private void ButtonRefreshList(UIMouseEvent evt, UIElement listeningElement)
+    {
+        DeferPopulate();
+    }
+
     public override void OnActivate()
     {
         base.OnActivate();
 
         cts = new CancellationTokenSource();
 
-        loading = true;
-        modPanel?.Append(uiLoader);
         DeferPopulate();
     }
 
@@ -510,6 +551,7 @@ internal sealed class UIRecommendedMods(List<ModRecommendations> recommendations
 
         if (needToRemoveLoading && uiLoader is not null)
         {
+            needToRemoveLoading = false;
             modPanel?.RemoveChild(uiLoader);
         }
 
@@ -548,6 +590,17 @@ internal sealed class UIRecommendedMods(List<ModRecommendations> recommendations
         {
             return;
         }
+
+        loading = true;
+
+        modList?.Clear();
+
+        if (uiLoader is not null)
+        {
+            modPanel?.Append(uiLoader);
+        }
+
+        Recalculate();
 
         localModsTask = Task.Run(() => {
             return ModOrganizer.FindMods(logDuplicates: false);
