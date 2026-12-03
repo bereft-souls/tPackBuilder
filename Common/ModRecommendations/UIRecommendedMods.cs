@@ -124,18 +124,18 @@ internal sealed class UIRecommendedMods(List<ModRecommendations> recommendations
             return new VisibilityToggle(
                 Language.GetText("Mods.PackBuilder.UI.RecommendsMods.IgnoreRecommender"),
                 Language.GetText("Mods.PackBuilder.UI.RecommendsMods.ShowRecommender"),
-                () => !IgnoredRecommendations.IsIgnoredRecommender(modName),
+                () => !IgnoredRecommendations.IsRecommenderIgnored(modName),
                 v => IgnoredRecommendations.SetIgnoredRecommender(modName, !v)
             );
         }
 
-        public static VisibilityToggle Recommended(string modName)
+        public static VisibilityToggle Recommended(string recommender, string recommendation)
         {
             return new VisibilityToggle(
                 Language.GetText("Mods.PackBuilder.UI.RecommendsMods.IgnoreRecommended"),
                 Language.GetText("Mods.PackBuilder.UI.RecommendsMods.ShowRecommended"),
-                () => !IgnoredRecommendations.IsIgnoredRecommendation(modName),
-                v => IgnoredRecommendations.SetIgnoredRecommendation(modName, !v)
+                () => !IgnoredRecommendations.IsRecommendedModIgnoredForRecommender(recommender, recommendation),
+                v => IgnoredRecommendations.SetIgnoredRecommendedModForRecommender(recommender, recommendation, !v)
             );
         }
     }
@@ -303,14 +303,16 @@ internal sealed class UIRecommendedMods(List<ModRecommendations> recommendations
         }
 
         private readonly UIRecommendedMods state;
+        private readonly string recommendingMod;
         private UIModStateText? stateText;
         private bool? lastEnabled;
         private bool needsUpdating;
         private int modIconAdjust;
 
-        public RecommendedModItem(UIRecommendedMods state, RecommendedMod recommendedMod)
+        public RecommendedModItem(UIRecommendedMods state, string recommendingMod, RecommendedMod recommendedMod)
         {
             this.state = state;
+            this.recommendingMod = recommendingMod;
             RecommendedMod = recommendedMod;
 
             BorderColor = new Color(89, 116, 213) * 0.7f;
@@ -327,7 +329,7 @@ internal sealed class UIRecommendedMods(List<ModRecommendations> recommendations
 
             RemoveAllChildren();
 
-            var visibilityToggle = VisibilityToggle.Recommended(RecommendedMod.InternalName);
+            var visibilityToggle = VisibilityToggle.Recommended(recommendingMod, RecommendedMod.InternalName);
             {
                 visibilityToggle.HAlign = 1f;
                 visibilityToggle.Top.Set(4f, 0f);
@@ -766,11 +768,11 @@ internal sealed class UIRecommendedMods(List<ModRecommendations> recommendations
     {
         SoundEngine.PlaySound(SoundID.MenuTick);
 
-        foreach (var (_, mods) in recommendations)
+        foreach (var (recommender, mods) in recommendations)
         {
             foreach (var mod in mods)
             {
-                IgnoredRecommendations.SetIgnoredRecommendation(mod, true);
+                IgnoredRecommendations.SetIgnoredRecommendedModForRecommender(recommender.InternalName, mod, true);
             }
         }
     }
@@ -838,11 +840,11 @@ internal sealed class UIRecommendedMods(List<ModRecommendations> recommendations
             {
                 if (mods.TryGetValue(recommendation, out var resolvedMod))
                 {
-                    list.Add(new RecommendedModItem(this, resolvedMod));
+                    list.Add(new RecommendedModItem(this, mod.InternalName, resolvedMod));
                 }
                 else
                 {
-                    list.Add(new RecommendedModItem(this, RecommendedMod.FromUnknown(recommendation)));
+                    list.Add(new RecommendedModItem(this, mod.InternalName, RecommendedMod.FromUnknown(recommendation)));
                 }
             }
         }

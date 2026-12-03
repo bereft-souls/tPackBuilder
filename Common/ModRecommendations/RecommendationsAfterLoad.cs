@@ -54,7 +54,7 @@ internal sealed class RecommendationsAfterLoad : ModSystem
                     WellKnownBuildManifestFormats.PackBuilderFromString(r.ReadToEnd(), manifest);
                 }
 
-                var filteredRecommendations = manifest.RecommendedMods.Where(x => !IgnoredRecommendations.IsIgnoredRecommendation(x)).ToList();
+                var filteredRecommendations = manifest.RecommendedMods.Where(x => !IgnoredRecommendations.IsRecommendedModIgnoredForRecommender(mod.Name, x)).ToList();
                 if (filteredRecommendations.Count > 0)
                 {
                     recommendations.Add(new ModRecommendations(RecommendingMod.FromMod(mod), filteredRecommendations));
@@ -62,7 +62,7 @@ internal sealed class RecommendationsAfterLoad : ModSystem
             }
         }
 
-        var filteredRecommenders = recommendations.Where(x => !IgnoredRecommendations.IsIgnoredRecommender(x.Mod.InternalName)).ToList();
+        var filteredRecommenders = recommendations.Where(x => !IgnoredRecommendations.IsRecommenderIgnored(x.Mod.InternalName)).ToList();
         if (filteredRecommenders.Count > 0)
         {
             var recommendedMods = new UIRecommendedMods(recommendations, shownVoluntarily: false);

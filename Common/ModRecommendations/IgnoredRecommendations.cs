@@ -1,6 +1,7 @@
 ﻿using Newtonsoft.Json;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using Terraria;
 using Terraria.ModLoader;
 
@@ -11,7 +12,7 @@ internal sealed class IgnoredRecommendations : ModSystem
     private sealed class AwesomeJsonType
     {
         [JsonProperty("ignoredRecommendations")]
-        public List<string> IgnoredRecommendations { get; set; } = [];
+        public Dictionary<string, List<string>> IgnoredRecommendations { get; set; } = [];
 
         [JsonProperty("ignoredRecommenders")]
         public List<string> IgnoredRecommenders { get; set; } = [];
@@ -19,33 +20,38 @@ internal sealed class IgnoredRecommendations : ModSystem
 
     private static string FilePath => Path.Combine(Main.SavePath, "PackBuilder", "ignored_recommendations.json");
 
-    private static HashSet<string> ignoredRecommendations = [];
+    private static Dictionary<string, HashSet<string>> ignoredRecommendations = [];
     private static HashSet<string> ignoredRecommenders = [];
 
-    public static bool IsIgnoredRecommendation(string modName)
+    public static bool IsRecommendedModIgnoredForRecommender(string recommender, string recommendation)
     {
-        return ignoredRecommendations.Contains(modName);
+        return ignoredRecommendations.TryGetValue(recommender, out var recommendations) && recommendations.Contains(recommendation);
     }
 
-    public static bool IsIgnoredRecommender(string modName)
+    public static bool IsRecommenderIgnored(string modName)
     {
         return ignoredRecommenders.Contains(modName);
     }
 
-    public static void SetIgnoredRecommendation(string modName, bool value)
+    public static void SetIgnoredRecommendedModForRecommender(string recommender, string recommendation, bool value)
     {
-        if (value && IsIgnoredRecommendation(modName) || !value && !IsIgnoredRecommendation(modName))
+        if (value && IsRecommendedModIgnoredForRecommender(recommender, recommendation) || !value && !IsRecommendedModIgnoredForRecommender(recommender, recommendation))
         {
             return;
         }
 
+        if (!ignoredRecommendations.TryGetValue(recommender, out var recommendations))
+        {
+            ignoredRecommendations[recommender] = recommendations = [];
+        }
+
         if (value)
         {
-            ignoredRecommendations.Add(modName);
+            recommendations.Add(recommendation);
         }
         else
         {
-            ignoredRecommendations.Remove(modName);
+            recommendations.Remove(recommendation);
         }
 
         SaveIgnored();
@@ -53,7 +59,7 @@ internal sealed class IgnoredRecommendations : ModSystem
 
     public static void SetIgnoredRecommender(string modName, bool value)
     {
-        if (value && IsIgnoredRecommender(modName) || !value && !IsIgnoredRecommender(modName))
+        if (value && IsRecommenderIgnored(modName) || !value && !IsRecommenderIgnored(modName))
         {
             return;
         }
@@ -78,7 +84,7 @@ internal sealed class IgnoredRecommendations : ModSystem
         {
             if (File.Exists(FilePath) && JsonConvert.DeserializeObject<AwesomeJsonType>(File.ReadAllText(FilePath)) is { } deserialized)
             {
-                ignoredRecommendations = [.. deserialized.IgnoredRecommendations];
+                ignoredRecommendations = deserialized.IgnoredRecommendations.ToDictionary(x => x.Key, x => x.Value.ToHashSet());
                 ignoredRecommenders = [.. deserialized.IgnoredRecommenders];
             }
         }
@@ -93,7 +99,7 @@ internal sealed class IgnoredRecommendations : ModSystem
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
-            File.WriteAllText(FilePath, JsonConvert.SerializeObject(new AwesomeJsonType { IgnoredRecommendations = [.. ignoredRecommendations], IgnoredRecommenders = [.. ignoredRecommenders] }));
+            File.WriteAllText(FilePath, JsonConvert.SerializeObject(new AwesomeJsonType { IgnoredRecommendations = ignoredRecommendations.ToDictionary(x => x.Key, x => x.Value.ToList()), IgnoredRecommenders = [.. ignoredRecommenders] }));
         }
         catch
         {
