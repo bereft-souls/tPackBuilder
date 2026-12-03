@@ -63,10 +63,13 @@ internal sealed class RecommendationsAfterLoad : ModSystem
         }
 
         var filteredRecommenders = recommendations.Where(x => !IgnoredRecommendations.IsRecommenderIgnored(x.Mod.InternalName)).ToList();
-        if (filteredRecommenders.Count > 0)
+        var showMenu = filteredRecommenders.Count > 0 && filteredRecommenders.SelectMany(x => x.Recommendations).Distinct().All(ModLoader.Mods.Select(x => x.Name).ToHashSet().Contains);
+        if (showMenu)
         {
             var recommendedMods = new UIRecommendedMods(recommendations, shownVoluntarily: false);
-            recommendedMods.Show(MenuID.Title);
+            {
+                recommendedMods.Show(MenuID.Title);
+            }
         }
     }
 }
