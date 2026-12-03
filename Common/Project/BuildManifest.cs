@@ -140,6 +140,13 @@ public sealed class BuildManifest
     ///     Corresponds to <c>softReferences</c>.
     /// </summary>
     public List<ModReference> SoftModReferences { get; } = [];
+
+    /// <summary>
+    ///     List of recommended mods.  These entries are unversioned.
+    ///     <br />
+    ///     Corresponds to <c>recommendedMods</c>.
+    /// </summary>
+    public List<string> RecommendedMods { get; } = [];
     #endregion
 
     private static readonly Version default_version = new(1, 0, 0, 0);
@@ -171,6 +178,7 @@ public sealed class BuildManifest
             manifest.ModSource = ModSource;
 
             manifest.SoftModReferences.AddRange(SoftModReferences);
+            manifest.RecommendedMods.AddRange(RecommendedMods);
         }
 
         return manifest;
