@@ -416,6 +416,15 @@ internal sealed class UIRecommendedMods(List<ModRecommendations> recommendations
                     Left = { Pixels = modIconAdjust },
                 };
                 stateText.OnLeftClick += ToggleEnabled;
+                stateText.OnDraw += e =>
+                {
+                    if (!e.IsMouseHovering)
+                    {
+                        return;
+                    }
+
+                    UICommon.TooltipMouseText(localMod.Enabled ? Language.GetTextValue("tModLoader.ModsDisable") : Language.GetTextValue("tModLoader.ModsEnable"));
+                };
                 Append(stateText);
             }
 
