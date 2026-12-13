@@ -681,16 +681,17 @@ internal sealed class PropertyEditorWindow(ModProjectView project, BuilderInterf
 
     private static readonly string[] properties_in_order =
     [
-        "DisplayName",
-        "Author",
-        "Version",
-        "HomepageUrl",
-        "StrongModReferences",
-        "WeakModReferences",
-        "SoftModReferences",
-        "ModsToSortBefore",
-        "ModsToSortAfter",
-        "AssemblyReferences",
+        nameof(BuildManifest.DisplayName),
+        nameof(BuildManifest.Author),
+        nameof(BuildManifest.Version),
+        nameof(BuildManifest.HomepageUrl),
+        nameof(BuildManifest.StrongModReferences),
+        nameof(BuildManifest.WeakModReferences),
+        nameof(BuildManifest.SoftModReferences),
+        nameof(BuildManifest.ModsToSortBefore),
+        nameof(BuildManifest.ModsToSortAfter),
+        nameof(BuildManifest.AssemblyReferences),
+        nameof(BuildManifest.RecommendedMods),
         // "IgnoredBuildPaths", // What use is this?
     ];
 

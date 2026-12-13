@@ -1,4 +1,5 @@
-﻿using PackBuilder.Common.Project.IO;
+﻿using GoldMeridian.CodeAnalysis;
+using PackBuilder.Common.Project.IO;
 using PackBuilder.Common.Project.ManifestFormats;
 using System;
 using System.Collections.Generic;
@@ -6,14 +7,21 @@ using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Linq;
 using Terraria.ModLoader.Core;
+using Terraria.ModLoader.UI;
 
 namespace PackBuilder.Common.Project;
 
 /// <summary>
 ///     Provides access to <see cref="ModProject"/> objects.
 /// </summary>
-public static class ModProjectProvider
+public static partial class ModProjectProvider
 {
+    [ExtensionDataFor<UIModItem>("ProjectData")]
+    internal sealed class UIModItemModProjectData
+    {
+        public BuildManifest? Manifest { get; set; }
+    }
+
     public static IEnumerable<ModProjectView> ModSourcesViews
     {
         get
@@ -107,5 +115,32 @@ public static class ModProjectProvider
         var manifest = new BuildManifest();
         project = new ModProject(modSource, manifest);
         return true;
+    }
+
+    internal static BuildManifest GetPropertiesForModItem(UIModItem modItem)
+    {
+        modItem.ProjectData ??= new UIModItemModProjectData
+        {
+            Manifest = CreateManifestFromModItem(modItem),
+        };
+        return modItem.ProjectData!.Manifest!;
+    }
+
+    private static BuildManifest CreateManifestFromModItem(UIModItem modItem)
+    {
+        var manifest = new BuildManifest();
+        {
+            WellKnownBuildManifestFormats.FromBuildProperties(modItem._mod.properties, manifest);
+
+            if (modItem._mod.modFile.HasFile("packbuilder.txt"))
+            {
+                using var _ = modItem._mod.modFile.Open();
+                using var s = modItem._mod.modFile.GetStream("packbuilder.txt");
+                using var r = new StreamReader(s);
+                WellKnownBuildManifestFormats.PackBuilderFromString(r.ReadToEnd(), manifest);
+            }
+        }
+
+        return manifest;
     }
 }

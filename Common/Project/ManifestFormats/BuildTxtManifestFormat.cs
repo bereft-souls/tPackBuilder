@@ -13,6 +13,8 @@ namespace PackBuilder.Common.Project.ManifestFormats;
 /// </summary>
 internal sealed class BuildTxtManifestFormat : IBuildManifestFormat
 {
+    public static BuildTxtManifestFormat Instance { get; } = new();
+
     void IBuildManifestFormat.Serialize(BuildManifest manifest, IModSource source)
     {
         var sb = new StringBuilder();

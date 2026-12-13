@@ -38,4 +38,7 @@ public readonly struct ModProperties(BuildManifest manifest)
 
     /// <inheritdoc cref="BuildManifest.SoftModReferences" />
     public IEnumerable<ModReference> SoftModReferences => manifest.SoftModReferences;
+
+    /// <inheritdoc cref="BuildManifest.RecommendedMods" />
+    public IEnumerable<string> RecommendedMods => manifest.RecommendedMods;
 }
